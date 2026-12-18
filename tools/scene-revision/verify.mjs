@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {join} from 'node:path';
+import {binaries} from '../runtime.mjs';
 
 export function checks(root, dir) {
-  const bin = join(root, 'node_modules', '@remotion', 'compositor-win32-x64-msvc');
-  const probe = (name, stream, fields, ...args) => JSON.parse(execFileSync(join(bin, 'ffprobe.exe'),
+  const {ffmpeg, ffprobe} = binaries(root);
+  const probe = (name, stream, fields, ...args) => JSON.parse(execFileSync(ffprobe,
     ['-v', 'error', '-select_streams', stream, ...args, '-show_entries', fields, '-of', 'json', join(dir, name)],
     {windowsHide: true}));
   function packets(name, stream) {
@@ -20,7 +21,7 @@ export function checks(root, dir) {
     assert.equal(frames.length, count);
     // Bu FFmpeg derlemesinde framehash yok. Çözülmüş YUV karelerini ayrı ayrı özetle.
     const size = video.width * video.height * 3 / 2;
-    const raw = execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-xerror', '-nostdin', '-i', join(dir, name),
+    const raw = execFileSync(ffmpeg, ['-v', 'error', '-xerror', '-nostdin', '-i', join(dir, name),
       '-map', '0:v:0', '-fps_mode', 'passthrough', '-c:v', 'rawvideo', '-pix_fmt', 'yuv420p', '-f', 'image2pipe', '-'],
       {windowsHide: true, maxBuffer: size * (count+1)});
     assert.equal(raw.length, size * count);

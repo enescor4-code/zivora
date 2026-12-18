@@ -5,6 +5,7 @@ import {join, resolve} from 'node:path';
 import {hash} from './content.mjs';
 import {local, media} from './media.mjs';
 import {checks} from './verify.mjs';
+import {binaries} from '../runtime.mjs';
 
 if (process.argv.length !== 3) throw Error('Kullanım: node content-acceptance.mjs <remotion-local>');
 const root = resolve(process.argv[2]);
@@ -66,7 +67,7 @@ function verify(version, ids, before) {
 
 // Sentetik klibin ilk ve son görünür karesini doğrudan kaynakla karşılaştır.
 function pixels(name, index, filter) {
-  const ffmpeg = join(root, 'node_modules', '@remotion', 'compositor-win32-x64-msvc', 'ffmpeg.exe');
+  const {ffmpeg} = binaries(root);
   return execFileSync(ffmpeg, ['-v', 'error', '-nostdin', '-ss', String(index / 24), '-i', file(name),
     '-frames:v', '1', '-vf', filter, '-pix_fmt', 'rgb24', '-c:v', 'rawvideo', '-f', 'image2pipe', '-'],
     {windowsHide: true});

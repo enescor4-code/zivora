@@ -2,6 +2,8 @@
 
 Yapay zekâ ajanlarının video üretirken kullanacağı becerileri (skill) bir araya getiren özel bir pakettir. Bu açık depo, test edilmiş Zivora prototipinin kaynak kodunu içerir.
 
+[Kurulum ve sorun giderme: Chrome, Whisper ve Kokoro](KURULUM.md)
+
 ## Klasörler
 
 - `skills/kendi/` — Kendi geliştirdiğimiz beceriler

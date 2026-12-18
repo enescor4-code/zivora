@@ -1,20 +1,15 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {globSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {runtime} from '../runtime.mjs';
 
 if (process.argv.length !== 3) throw new Error('Kullanım: node acceptance.mjs <remotion-local klasörü>');
 const root = resolve(process.argv[2]);
 const local = name => fileURLToPath(new URL(name, import.meta.url));
-const packages = join(root, 'node_modules', '@remotion');
-const bin = join(packages, 'compositor-win32-x64-msvc');
-const cli = join(packages, 'cli');
-const version = JSON.parse(readFileSync(join(cli, 'package.json'), 'utf8')).version;
-assert.equal(version, '4.0.550', 'Test için sabitlenmiş Remotion CLI gerekli.');
-const [browser] = globSync('node_modules/.remotion/chrome-headless-shell/*/win64/*/chrome-headless-shell.exe', {cwd: root});
-assert.ok(browser, 'Yerel Chrome Headless Shell bulunamadı. İndirme yapılmadı.');
+const {cli, browserArgs, ffmpeg, ffprobe} = runtime(root);
 
 const temp = mkdtempSync(join(tmpdir(), 'vsc-export-'));
 const silent = join(temp, 'sessiz örnek.mp4');
@@ -23,13 +18,13 @@ const other = join(temp, 'mjpeg.mp4');
 const broken = join(temp, 'bozuk.mp4');
 
 function convert(args) {
-  execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-nostdin', '-n', ...args], {windowsHide: true});
+  execFileSync(ffmpeg, ['-v', 'error', '-nostdin', '-n', ...args], {windowsHide: true});
 }
 
 function test(label, file, options = {}, status = 0, message = /Geçti/) {
   const {width = 320, height = 180, frames = 24, fps = 24, audio = false} = options;
   const result = spawnSync(process.execPath, [
-    local('check.mjs'), file, '--ffprobe', join(bin, 'ffprobe.exe'),
+    local('check.mjs'), file, '--ffprobe', ffprobe,
     '--width', String(width), '--height', String(height), '--frames', String(frames), '--fps', String(fps),
     ...(audio ? ['--require-audio'] : []), ...(options.args ?? []),
   ], {encoding: 'utf8', windowsHide: true});
@@ -59,8 +54,8 @@ function test(label, file, options = {}, status = 0, message = /Geçti/) {
 try {
   // Windows'taki remotion.cmd ile aynı yerel CLI girişini kabuk açmadan çalıştır.
   execFileSync(process.execPath, [
-    join(cli, 'remotion-cli.js'), 'render', local('fixture.jsx'), 'Pulse', silent,
-    '--browser-executable=' + join(root, browser), '--codec=h264', '--concurrency=1', '--overwrite=false', '--log=error',
+    cli, 'render', local('fixture.jsx'), 'Pulse', silent,
+    ...browserArgs, '--codec=h264', '--concurrency=1', '--overwrite=false', '--log=error',
   ], {cwd: root, stdio: 'inherit', windowsHide: true});
   test('Sessiz Remotion çıktısı', silent);
   test('Zorunlu ses eksik', silent, {audio: true}, 1, /ses akışı gerekli/);
@@ -84,7 +79,7 @@ try {
   writeFileSync(broken, 'MP4 olmayan içerik');
   test('Okunamayan dosya', broken, {}, 2, /ffprobe/);
 
-  const narration = ['--expect-narration', '--ffmpeg', join(bin, 'ffmpeg.exe')];
+  const narration = ['--expect-narration', '--ffmpeg', ffmpeg];
   test('Anlatım istendi, ses akışı yok', silent, {args: narration}, 1, /ses akışı gerekli/);
   test('Kesintisiz ton', sound, {args: narration, intervals: []}, 0, /0 aralık/);
   const pauses = join(temp, 'iki duraklama.mp4');
