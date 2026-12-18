@@ -1,12 +1,33 @@
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {binaries} from '../runtime.mjs';
-import {hash} from './content.mjs';
+import {asset, extract, hash, validate} from './content.mjs';
+import {credits} from './rights.mjs';
 import {local, media} from './media.mjs';
 import {loadPlan, planOptions, localFile} from './planner.mjs';
+
+function bindClip(name, scenes, fps, dir, probe) {
+  const descriptor = asset(dir, name, '.json');
+  const raw = readFileSync(descriptor, 'utf8');
+  const mapping = JSON.parse(raw);
+  if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping) || Object.keys(mapping).length !== 1) {
+    throw Error('Tek bir zamanlı sahne belirtin.');
+  }
+  const [id] = Object.keys(mapping);
+  const target = scenes.find(scene => scene.id === id);
+  if (!target) throw Error('Klip sahnesi planda yok.');
+  const frames = target.last - target.first + 1;
+  if (frames > 12 * fps) throw Error('Klip sahnesi en fazla 12 saniye olabilir.');
+  if (mapping[id]?.type !== 'clip' || !mapping[id].source) throw Error('Doğrulanmış klip kaynağı gerekli.');
+  Object.assign(target, validate(mapping[id], frames, fps, dir, probe));
+  const fingerprint = createHash('sha256').update(JSON.stringify([name, id, raw, target.assetHash,
+    hash(new URL('./content.mjs', import.meta.url)), hash(new URL('./rights.mjs', import.meta.url))])).digest('hex');
+  return {name, id, fingerprint, credits: credits([target])};
+}
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const chunk = ({id, version}) => `s${id}-v${version}.mp4`;
@@ -21,9 +42,10 @@ function timedTracks(ffmpeg, options) {
 function run() {
   const {positionals, values: options} = parseArgs({allowPositionals: true, options: {
     ...planOptions, scene: {type: 'string'}, zoom: {type: 'string'}, frames: {type: 'string'},
+    clip: {type: 'string', multiple: true},
   }});
   if (positionals.length !== 2 || positionals.some(p => /^[/\\]{2}/.test(p))) {
-    throw Error('Yerel kullanım · node timed.mjs <remotion> <çıktı> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--scene t1870 --zoom 1.04]');
+    throw Error('Yerel kullanım · node timed.mjs <remotion> <çıktı> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--clip klip.json | --scene t1870 --zoom 1.04]');
   }
   const {scene: sceneId, zoom: requestedZoom, frames: requestedFrames} = options;
   const editing = [sceneId, requestedZoom, requestedFrames].some(v => v !== undefined);
@@ -32,7 +54,7 @@ function run() {
   const [root, dir] = positionals.map(p => resolve(p));
   const file = name => join(dir, name);
   const save = (name, data) => writeFileSync(file(name), data, {flag: 'wx'});
-  const {render} = media(root);
+  const {render, ffmpeg: extractFrames, probe} = media(root);
   const {ffmpeg: encoder, ffprobe} = binaries();
   const ffmpeg = (...args) => execFileSync(encoder, ['-v', 'error', '-xerror', '-nostdin', '-n', ...args],
     {cwd: dir, windowsHide: true});
@@ -44,6 +66,12 @@ function run() {
     .update(hash(localFile(options.srt, '.srt'))).update(options.wav ? hash(localFile(options.wav, '.wav')) : '')
     .digest('hex');
   const scenes = plan.scenes.map(s => ({...s, version}));
+  if (options.clip && (options.clip.length !== 1 || editing)) throw Error('Tek işlemde yalnız bir --clip kullanın.');
+  const clipName = options.clip?.[0] ?? previous?.clip?.name;
+  const clip = clipName === undefined ? undefined : bindClip(clipName, scenes, plan.fps, dir, probe);
+  if (previous?.clip && previous.clip.fingerprint !== clip?.fingerprint) {
+    throw Error('Klip, yol veya kaynak kaydı değişti. Yeni iş klasörü kullanın.');
+  }
   let pending = scenes;
 
   if (previous) {
@@ -62,9 +90,15 @@ function run() {
       Object.assign(scene, {zoom: old.zoom, version: old.version, sha256: old.sha256});
     }
     pending = [];
+    if (clip && !previous.clip) {
+      const target = scenes.find(scene => scene.id === clip.id);
+      target.version = version;
+      pending.push(target);
+    }
     if (editing) {
       const target = scenes.find(s => String(s.id) === sceneId);
       if (!target) throw Error('Sahne kimliği planda yok.');
+      if (target.id === clip?.id) throw Error('Klip sahnesinde zoom kullanılamaz.');
       if (requestedFrames !== undefined && Number(requestedFrames) !== target.last - target.first + 1) {
         throw Error('Süre değişikliği reddedildi. Sahne sınırları sabit.');
       }
@@ -81,7 +115,7 @@ function run() {
       console.log(`Değişiklik yok. Render ve birleştirme yapılmadı. v${version - 1}.mp4`);
       return;
     }
-  } else if (names.length || editing) {
+  } else if (names.some(name => !clip || name !== 'assets') || editing) {
     throw Error('Önce boş bir klasörde düzenleme seçeneği vermeden başlangıç çıktısını üretin.');
   }
 
@@ -91,11 +125,18 @@ function run() {
   for (const scene of pending) {
     const {id, first, last} = scene;
     const name = chunk(scene) + '.props.json';
-    save(name, JSON.stringify({scene, profile, frames, width, height, fps,
+    const fit = scene.content?.fit;
+    save(name, JSON.stringify({scene: fit ? {id, first, last, zoom: scene.zoom} : scene, fit, profile, frames, width, height, fps,
       index: scenes.indexOf(scene), cues: plan.cues.slice(scene.begin, scene.end + 1)}));
     console.log(`Render · ${id} · ${first}-${last}`);
-    render('planned.jsx', 'Orbit', file(chunk(scene)), '--frames=' + first + '-' + last,
-      '--props=' + file(name));
+    const temp = fit ? mkdtempSync(join(tmpdir(), 'vsc-timed-')) : null;
+    try {
+      if (temp) extract(scene, plan, dir, temp, extractFrames);
+      render('planned.jsx', 'Orbit', file(chunk(scene)), '--frames=' + first + '-' + last,
+        '--props=' + file(name), ...(temp ? ['--public-dir=' + temp] : []));
+    } finally {
+      if (temp) rmSync(temp, {recursive: true, force: true});
+    }
     scene.sha256 = hash(file(chunk(scene)));
   }
 
@@ -108,7 +149,7 @@ function run() {
   execFileSync(process.execPath, [local('../remotion-export/check.mjs'), output, '--ffprobe', ffprobe,
     '--width', String(plan.width), '--height', String(plan.height), '--fps', String(plan.fps),
     '--frames', String(scenes.at(-1).last + 1), ...(options.wav ? ['--require-audio'] : [])], {windowsHide: true, stdio: 'inherit'});
-  save(base + '.json', JSON.stringify({...plan, source, tracks: hash(file('tracks.mp4')), scenes,
+  save(base + '.json', JSON.stringify({...plan, source, tracks: hash(file('tracks.mp4')), clip, scenes,
     rendered: pending.map(s => s.id), outputHash: hash(output)}, null, 2) + '\n');
   console.log('Akışlar kopyalandı · ' + output);
 }

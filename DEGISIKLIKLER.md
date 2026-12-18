@@ -2,6 +2,8 @@
 
 ## 2026-12-18
 
+- Video Skill Creator / Zivora: Zamanlı planda tek sahneye sessiz yerel MP4, zorunlu kaynak kaydı, dosya doğrulaması ve çevrimdışı görsel revizyon testi eklendi.
+
 - Video Skill Creator için ayrı zamanlamalı sahne komutu, kanal profili, 12 karelik kontrol görseli ve Türkçe ile Almanca kabul testleri eklendi. Sabit sahne pilotu ve önbelleği korundu.
 
 - Video Skill Creator’a anahtarsız Commons araması, isteğe bağlı Pexels ve Pixabay araması, 24 saatlik Pixabay önbelleği ve sürüme göre klip atıfları eklendi. Yedi çevrimdışı test ve yerel çiçek kesitiyle üç sürüm kontrolü geçti.

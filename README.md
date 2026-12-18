@@ -129,7 +129,7 @@ node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
 | Komut | Kullanım |
 | --- | --- |
 | `pilot.mjs` | Üç sabit sahne, manzara, yerel klip, özgün bölüm kartı ve diyagram. Stok arama ve seçim araçlarının hazırladığı içerik planını, sürüm atıflarını ve mevcut önbelleği kullanır. |
-| `timed.mjs` | Numaralı UTF-8 SRT, dil, isteğe bağlı WAV ve kanal profiliyle yörünge animasyonu üretir. Sahne kimliğiyle yakınlaşma düzenlenebilir. Klip, stok, atıf ve `--content` desteği bu modda yoktur. |
+| `timed.mjs` | Numaralı UTF-8 SRT, dil, isteğe bağlı WAV ve kanal profiliyle yörünge animasyonu üretir. Sahne kimliğiyle yakınlaşma düzenlenebilir veya tek sahneye `--clip` ile kaynak kayıtlı yerel klip atanabilir. Stok araması ve `--content` yoktur. |
 | `sheet.mjs` | Her iki modun eşleşen sürüm JSON ve MP4 dosyalarından 12 karelik PNG üretir. |
 
 Her mod için ayrı, boş iş klasörü kullan. İki mod da [yerel tarayıcı ayarını](KURULUM.md) izler. Zamanlamalı üretim ve PNG için tam FFmpeg ve ffprobe gerekir. `ZIVORA_FFMPEG` ve `ZIVORA_FFPROBE` ayarlıysa bu dosyalar, aksi halde PATH kullanılır. Remotion'ın Windows paketindeki sınırlı FFmpeg, SRT ve `mov_text` dönüşümü ile `drawtext` ve `tile` filtrelerini içermez. PNG etiketlerinde Windows Arial kullanılır.
@@ -153,11 +153,28 @@ node "$pilot\timed.mjs" $rem $job @girdi --scene t1870 --zoom 1.04
 - WAV yoksa video sessizdir. Varsa çözülen ses ile son altyazıdan geç bitenin süresi tam kareye yukarı yuvarlanır. Kısa ses uyarı verir. Yazı hem görüntüde hem seçilebilir altyazıda bulunur. Çift görünürse oynatıcıda altyazıyı kapat.
 - Aynı ayarlarla tekrar çalıştırmak yeni dosya yazmaz. SRT, WAV, profil veya dil değişince yeni klasör kullan. Kontrol görseli ilk ve son kareyle en çok beş geçişin iki yanını seçer. Kalan yerler en geniş aralıklardan doldurulur. En az 12 kare ve kullanılmamış bir PNG adı gerekir.
 
+### Zamanlı tek klip
+
+Önceki Zivora sürümüyle oluşturulmuş zamanlamalı işlerde eski çıktı klasörünü saklayın; bu sürümle yeni bir iş klasörü açın.
+
+İlk üretimde veya klipsiz bir işin görsel revizyonunda aynı girdilere `--clip klip.json` ekleyin. Örneğin `tr.srt` planındaki `t1870` için:
+
+```powershell
+node "$pilot\timed.mjs" $rem $job @girdi --clip klip.json
+```
+
+`$job\assets\klip.json` tek anahtar olarak plandaki gerçek sahne kimliğini içerir. Değeri sabit modun `type: "clip"` kaydıdır: `path` aynı `assets` altındaki göreli MP4 yolu, `source` zorunlu kaynak ve lisans kaydıdır. Tam test örneği `tools/scene-revision/timed-clip-acceptance.mjs` içindedir. Testin temsili atfını gerçek işte kullanmayın. Çevrimdışı denetim kaydın biçimini ve dosya bütünlüğünü sınar; kullanım haklarını siz doğrulayın.
+
+En fazla 12 saniyelik bir sahne seçin. `fit` varsayılanı `contain` (tam görüntü), alternatif `cover` (kenarları kırpabilir). `startFrame` çıktı kare hızında sıfırdan başlar; fazla süre kesilir, kısa klip reddedilir. Klip sesi alınmaz. Süre, anlatım ve altyazı zamanları değişmez. Atıf sürüm kaydında `clip.credits` altındadır.
+
+Sonraki çağrılarda `--clip` yazmasanız da atama korunur. Kayıt dosyasının adı, içeriği, sahne veya MP4 değişirse yeni iş dizini kullanın. Yakınlaşmayı ayrı çağrıda yalnız klipsiz sahnelere uygulayın.
+
 ### Çevrimdışı kontroller
 
 ```powershell
 node --test "$pilot\planner.test.mjs" "$pilot\sources.test.mjs"
 node "$pilot\timed-acceptance.mjs" $rem
+node "$pilot\timed-clip-acceptance.mjs" $rem
 node "$pilot\acceptance.mjs" $rem
 node "$pilot\content-acceptance.mjs" $rem
 ```
