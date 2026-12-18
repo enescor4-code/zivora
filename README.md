@@ -122,3 +122,9 @@ node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
 [Klip arama ve atıf kılavuzu](tools/scene-revision/KAYNAK-ARAMA.md) anahtarsız Commons aramasını, isteğe bağlı Pexels ve Pixabay ayarlarını ve doğrulanmış yerel klibin sahneye eklenmesini anlatır. Arama yalnız onaylı genel sözcüklerle yapılır. Otomatik indirme yoktur. Her sürümün `credits` listesi kullanılan kliplerin kaynaklarını ve değişikliklerini tutar.
 
 Windows x64 ve Node.js 24 gerekir. Ayrı bir klasörde npm install --save-exact remotion@4.0.550 @remotion/cli@4.0.550 react@19.2.4 react-dom@19.2.4 çalıştırıp yerel Remotion CLI ile browser ensure çalıştır. FFmpeg ve ffprobe yerel PATH üzerinde görünmeli. Pilot komutlarında kurulum klasörünü göster.
+
+
+## İsteğe bağlı yerel araçlar
+
+- [Remotion Extras örneği](skills/kendi/remotion-yerel/SKILL.md): üç saniyelik hareketli diyagram.
+- [WhisperX CPU denemesi](tools/whisperx-cpu/TEST.md): kısa İngilizce WAV için isteğe bağlı, yalıtılmış zamanlama testi. Whisper.cpp varsayılan kalır.

@@ -14,3 +14,8 @@
 ## 2026-12-15
 
 - Video Skill Creator için gizli yerel Git deposu oluşturuldu. Üç boş beceri klasörü, README, kaynak tablosu ve değişiklik günlüğü eklendi.
+
+
+## İsteğe bağlı yerel araçlar
+
+- Remotion Extras demosu ve Windows üzerinde ayrı WhisperX CPU denemesi eklendi. Paketler, Python, medya ve model dosyaları depoya dahil değildir.
