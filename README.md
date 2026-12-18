@@ -29,13 +29,13 @@ python .\skills\kendi\youtube-senaryo-yazari\scripts\metin_olc.py ..\calisma\met
 [Kontrol betiği](tools/remotion-export/check.mjs) yerel MP4’ü değiştirmeden okur. PowerShell’de depo kökünden çalıştır. Boyutları, kare sayısını ve saniyedeki kare sayısını (fps) planlanan çıktıdan al. Kısmi render için yalnızca dışa aktarılan kareleri say.
 
 ```powershell
-node .\tools\remotion-export\check.mjs "D:\video\ornek.mp4" --width 640 --height 360 --frames 48 --fps 24
+node .\tools\remotion-export\check.mjs ".\ornek.mp4" --width 640 --height 360 --frames 48 --fps 24
 ```
 
 - İlk video akışı H.264 olmalı. Kapak görselleri sayılmaz. Çözülen kare sayısı ve piksel boyutları tam eşleşmeli.
 - Beklenen süre kare sayısının fps’ye bölümüdür. Örnekte hem video hem dosya süresi 2 saniye olmalı. Yuvarlama payı yarım karedir.
 - Yalnızca girdi ses gerektiriyorsa `--require-audio` ekle. Bu seçenek ilk ses akışında okunabilir veri arar. Ses seviyesini veya içeriğini ölçmez.
-- Betik PATH üzerindeki `ffprobe` aracını kullanır. Gerekirse `--ffprobe "D:\araçlar\ffprobe.exe"` ile yolunu ver. Çıkış kodu başarıda `0`, uyumsuzlukta `1`, kullanım veya okuma hatasında `2` olur.
+- Betik PATH üzerindeki `ffprobe` aracını kullanır. Gerekirse `--ffprobe "$env:ZIVORA_FFPROBE"` ile yolunu ver. Çıkış kodu başarıda `0`, uyumsuzlukta `1`, kullanım veya okuma hatasında `2` olur.
 
 ### Anlatım beklenen videolarda sessizlik
 
@@ -45,32 +45,35 @@ Yalnızca kullanıcı veya iş tanımı seslendirme bekliyorsa `--expect-narrati
 - WAV verilmezse MP4’ün ilk ses akışında yalnızca ses enerjisi ölçülür. Müzik ve ortam sesi boşlukları gizleyebilir. Sıfır uyarı, anlatımın kesintisiz olduğunu doğrulamaz. Bilinçli duraklamaları dinleyerek değerlendir.
 
 ```powershell
-node .\tools\remotion-export\check.mjs "D:\video\ornek.mp4" --width 640 --height 360 --frames 48 --fps 24 --expect-narration --narration-wav "D:\video\anlatim.wav" --silence-db=-40 --silence-min 1
+node .\tools\remotion-export\check.mjs ".\ornek.mp4" --width 640 --height 360 --frames 48 --fps 24 --expect-narration --narration-wav ".\anlatim.wav" --silence-db=-40 --silence-min 1
 ```
 
 - Varsayılan eşik −40 dB, minimum süre 1 saniyedir. `--silence-db` için −120 ile 0 arasında bir değer ve negatif sayılarda eşittir işareti kullan. `--silence-min` saniye cinsindendir ve en az `0.001` olmalıdır. Ondalık değerlerde nokta kullan.
 - Örneğin `Uyarı · Sessizlik · 0.25–1.75 sn` satırı, başlangıç ve bitişi saniye olarak gösterir. Eşiği yükseltmek daha yüksek sesleri de sessiz sayar. Minimum süreyi uzatmak kısa duraklamaları eler.
 - Aralıklar en fazla üç ondalık basamakla gösterilir. Mikste AAC kodlayıcısının eklediği dolgu, uyarıyı ses akışının veya çıktının sonundan ileri taşımaz.
-- Gerekirse `--ffmpeg "D:\araçlar\ffmpeg.exe"` ile PATH yerine kurulu FFmpeg yolunu ver. WAV okunamazsa veya tarama yapılamazsa çıkış kodu `2` olur. Tüm tarama ayarları yalnızca `--expect-narration` ile kullanılır. Tek başına `--require-audio` tarama yapmaz.
+- Gerekirse `--ffmpeg "$env:ZIVORA_FFMPEG"` ile PATH yerine kurulu FFmpeg yolunu ver. WAV okunamazsa veya tarama yapılamazsa çıkış kodu `2` olur. Tüm tarama ayarları yalnızca `--expect-narration` ile kullanılır. Tek başına `--require-audio` tarama yapmaz.
 
 ### Kabul testi
 
-Windows x64’te Node.js 24 ve mevcut Remotion CLI 4.0.550 kurulumu ile denendi. Aşağıdaki yolu bu kurulumun `package.json` dosyasını içeren klasörle değiştir.
+Windows x64’te Node.js 24 ve mevcut Remotion CLI 4.0.550 kurulumu ile denendi. İstendiğinde bu kurulumun `package.json` dosyasını içeren klasörün yolunu gir.
 
 ```powershell
-node .\tools\remotion-export\acceptance.mjs "D:\remotion-local"
+$rem = Read-Host 'Remotion kurulum klasörü'
+node .\tools\remotion-export\acceptance.mjs $rem
 ```
 
 Test, kurulu Chrome Headless Shell ile [sentetik örneği](tools/remotion-export/fixture.jsx) 320×180 boyutunda, 24 kare ve 1 saniye olarak üretir. Remotion ile gelen FFmpeg ve ffprobe araçlarını kullanır. 13 temel çıktı kontrolü ve 12 anlatım testine ek olarak 10 senaryoda müzikle örtülen boşlukları, 0,3 saniyelik duraklamayı, dosya sonunu ve WAV seçimini sınar. AAC geçişlerinde 50 ms pay bırakır. WAV aralıklarını ve dosya sonlarını beklenen değerlerle doğrudan karşılaştırır. Girdilerin değişmediğini denetler ve geçici dosyalarını temizler. İlk beklenmeyen sonuçta sıfırdan farklı kodla durur.
 
 ## Tek sahne revizyonu · yerel pilot
 
+İlk kurulumda ayrı bir klasörde `npm install --save-exact remotion@4.0.550 @remotion/cli@4.0.550 react@19.2.4 react-dom@19.2.4` kullan. Tarayıcı için [Chrome seçeneklerine](KURULUM.md) bak. Mevcut kurulumu kullanıyorsan doğrudan pilot komutlarına geç.
+
 [Zaman çizelgesi](tools/scene-revision/scenes.json) 640×360 ve 24 fps’dir. Şafak 0–47, Gündüz 48–95, Alacakaranlık 96–143 karelerini kullanır. Sınırlar dahildir. Varsayılan üç manzaranın yakınlaşması değiştirilebilir. Her sahneye klip veya hareketli grafik de konabilir. Konuşma yerine 6 saniyelik sentetik ton kullanır.
 
-Windows x64’te Node.js 24, yerel Remotion CLI 4.0.550, kurulu Chrome Headless Shell ve Remotion paketindeki FFmpeg ve ffprobe 7.1 ile denendi. Pilot bunları doğrudan `@remotion/compositor-win32-x64-msvc` klasöründen çalıştırır. PowerShell’de depo kökünden çalıştır. `$rem` mevcut kurulumun yoludur.
+Windows x64’te Node.js 24, yerel Remotion CLI 4.0.550, kurulu Chrome Headless Shell ve Remotion paketindeki FFmpeg ve ffprobe 7.1 ile denendi. Pilot, özel bir yol belirtilmediğinde Windows’ta paketli araçları tercih eder. PowerShell’de depo kökünden çalıştır. `$rem` mevcut kurulumun yoludur.
 
 ```powershell
-$rem = 'D:\remotion-local'
+$rem = Read-Host 'Remotion kurulum klasörü'
 $pilot = '.\tools\scene-revision'
 $out = Join-Path $pilot ('out\deneme-' + [guid]::NewGuid())
 node "$pilot\pilot.mjs" $rem $out
@@ -107,7 +110,7 @@ node "$pilot\content-acceptance.mjs" $rem
 ```
 
 ```powershell
-$isKlasoru = 'D:\video-isleri\deneme'
+$isKlasoru = Read-Host 'İş klasörü'
 node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
 ```
 
@@ -121,8 +124,45 @@ node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
 
 [Klip arama ve atıf kılavuzu](tools/scene-revision/KAYNAK-ARAMA.md) anahtarsız Commons aramasını, isteğe bağlı Pexels ve Pixabay ayarlarını ve doğrulanmış yerel klibin sahneye eklenmesini anlatır. Arama yalnız onaylı genel sözcüklerle yapılır. Otomatik indirme yoktur. Her sürümün `credits` listesi kullanılan kliplerin kaynaklarını ve değişikliklerini tutar.
 
-Windows x64 ve Node.js 24 gerekir. Ayrı bir klasörde npm install --save-exact remotion@4.0.550 @remotion/cli@4.0.550 react@19.2.4 react-dom@19.2.4 çalıştırıp yerel Remotion CLI ile browser ensure çalıştır. FFmpeg ve ffprobe yerel PATH üzerinde görünmeli. Pilot komutlarında kurulum klasörünü göster.
+## Video Skill Creator · zamanlamalı sahneler
 
+| Komut | Kullanım |
+| --- | --- |
+| `pilot.mjs` | Üç sabit sahne, manzara, yerel klip, özgün bölüm kartı ve diyagram. Stok arama ve seçim araçlarının hazırladığı içerik planını, sürüm atıflarını ve mevcut önbelleği kullanır. |
+| `timed.mjs` | Numaralı UTF-8 SRT, dil, isteğe bağlı WAV ve kanal profiliyle yörünge animasyonu üretir. Sahne kimliğiyle yakınlaşma düzenlenebilir. Klip, stok, atıf ve `--content` desteği bu modda yoktur. |
+| `sheet.mjs` | Her iki modun eşleşen sürüm JSON ve MP4 dosyalarından 12 karelik PNG üretir. |
+
+Her mod için ayrı, boş iş klasörü kullan. İki mod da [yerel tarayıcı ayarını](KURULUM.md) izler. Zamanlamalı üretim ve PNG için tam FFmpeg ve ffprobe gerekir. `ZIVORA_FFMPEG` ve `ZIVORA_FFPROBE` ayarlıysa bu dosyalar, aksi halde PATH kullanılır. Remotion'ın Windows paketindeki sınırlı FFmpeg, SRT ve `mov_text` dönüşümü ile `drawtext` ve `tile` filtrelerini içermez. PNG etiketlerinde Windows Arial kullanılır.
+
+### Sentetik örneği çalıştırma
+
+Depo kökünde yukarıdaki `$rem` ve `$pilot` değişkenlerini kullan. Planı görmek için ilk Node komutu yeterlidir. WAV eklemek için `$girdi` dizisine `'--wav'` ve yerel dosya yolunu ekle. Gerçek proje dosyalarını depo dışında tut.
+
+```powershell
+$girdi = @('--srt', "$pilot\tr.srt", '--lang', 'tr', '--profile', "$pilot\channel.json")
+$job = Join-Path $pilot ('out\plan-' + [guid]::NewGuid())
+node "$pilot\planner.mjs" @girdi
+node "$pilot\timed.mjs" $rem $job @girdi
+node "$pilot\sheet.mjs" "$job\v1.json" "$job\kontrol.png"
+node "$pilot\timed.mjs" $rem $job @girdi --scene t1870 --zoom 1.04
+```
+
+- [Örnek profil](tools/scene-revision/channel.json) sentetiktir. Profil verildiğinde tüm alanlar gerekir. Renkler `#RRGGBB` biçimindedir. Yerel yazı tipi bulunamazsa Arial ve ardından sistemin sans-serif yazı tipi kullanılır. `safeMargins` her kenarda 0–0,25 oranında pay bırakır. Yakınlaşma için 1 ≤ min ≤ max ≤ 2 geçerlidir. Yatay çıktı 640×360, dikey çıktı 360×640 pikseldir.
+- Çakışan, ters veya bozuk zamanlar reddedilir. `Intl.Segmenter` ve Türkçe ile Almanca kısaltma kuralları, cümle sonlarını yalnız bloklar arasında arar. Desteklenmeyen dilde noktalama kuralları devreye girer. Tek bloktaki cümleler birlikte kalır.
+- Sahne kimliği ilk bloğun başlangıç milisaniyesinden gelir. Örneğin `t1870` sahnesi 24 fps'de 45. karede başlar. Kesme, başlangıçtan önceye alınmaz. Geçiş kareye sığmazsa sahneler birleşir. Boşlukta önceki görüntü sürer, altyazı uzamaz. Bir kareden kısa metin görüntüde görünmeyebilir.
+- WAV yoksa video sessizdir. Varsa çözülen ses ile son altyazıdan geç bitenin süresi tam kareye yukarı yuvarlanır. Kısa ses uyarı verir. Yazı hem görüntüde hem seçilebilir altyazıda bulunur. Çift görünürse oynatıcıda altyazıyı kapat.
+- Aynı ayarlarla tekrar çalıştırmak yeni dosya yazmaz. SRT, WAV, profil veya dil değişince yeni klasör kullan. Kontrol görseli ilk ve son kareyle en çok beş geçişin iki yanını seçer. Kalan yerler en geniş aralıklardan doldurulur. En az 12 kare ve kullanılmamış bir PNG adı gerekir.
+
+### Çevrimdışı kontroller
+
+```powershell
+node --test "$pilot\planner.test.mjs" "$pilot\sources.test.mjs"
+node "$pilot\timed-acceptance.mjs" $rem
+node "$pilot\acceptance.mjs" $rem
+node "$pilot\content-acceptance.mjs" $rem
+```
+
+Zamanlamalı kabul testi 5,08 saniyelik sentetik tonla Türkçe yatay örneği ve WAV olmadan Almanca dikey örneği üretir. İki kontrol görseli ile sürümler testin yazdırdığı yerel klasörde kalır. Kaynak testlerini yalnız sentetik verilerle çalıştırmak için `VSC_FLOWER_JOB` tanımsız olmalıdır.
 
 ## İsteğe bağlı yerel araçlar
 

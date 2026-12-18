@@ -2,15 +2,16 @@ import {existsSync, globSync, readFileSync} from 'node:fs';
 import {isAbsolute, join} from 'node:path';
 
 export function binaries(root, env = process.env, platform = process.platform) {
-  const bin = join(root, 'node_modules', '@remotion', 'compositor-win32-x64-msvc');
+  // SRT ve kontrol görseli için kök verilmezse tam FFmpeg'i ortamdan veya PATH'ten seç.
+  const bin = root && join(root, 'node_modules', '@remotion', 'compositor-win32-x64-msvc');
   function select(name) {
     const file = env['ZIVORA_' + name.toUpperCase()];
     if (file) {
       if (!isAbsolute(file) || !existsSync(file)) throw Error('ZIVORA_' + name.toUpperCase() + ': give a valid absolute tool path.');
       return file;
     }
-    const bundled = join(bin, name + '.exe');
-    return platform === 'win32' && existsSync(bundled) ? bundled : name;
+    const bundled = bin && join(bin, name + '.exe');
+    return platform === 'win32' && bundled && existsSync(bundled) ? bundled : name;
   }
   return {ffmpeg: select('ffmpeg'), ffprobe: select('ffprobe')};
 }

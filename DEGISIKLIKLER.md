@@ -2,6 +2,8 @@
 
 ## 2026-12-18
 
+- Video Skill Creator için ayrı zamanlamalı sahne komutu, kanal profili, 12 karelik kontrol görseli ve Türkçe ile Almanca kabul testleri eklendi. Sabit sahne pilotu ve önbelleği korundu.
+
 - Video Skill Creator’a anahtarsız Commons araması, isteğe bağlı Pexels ve Pixabay araması, 24 saatlik Pixabay önbelleği ve sürüme göre klip atıfları eklendi. Yedi çevrimdışı test ve yerel çiçek kesitiyle üç sürüm kontrolü geçti.
 - Video Skill Creator sahne pilotuna yerel MP4, hareketli bölüm kartı ve etiketli diyagram eklendi. Remotion ile gelen FFmpeg kullanılıyor. Sentetik demo ve kabul testi kadrajı, süreyi, önbelleği, ses ve altyazı zamanlarını doğrular.
 

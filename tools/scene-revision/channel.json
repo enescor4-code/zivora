@@ -1,0 +1,7 @@
+{
+  "palette": {"background": "#10263D", "accent": "#6DE4BE", "text": "#FFF5DB"},
+  "font": "Segoe UI",
+  "safeMargins": {"x": 0.08, "y": 0.10},
+  "zoom": {"min": 1.02, "max": 1.15},
+  "aspectRatio": "16:9"
+}
