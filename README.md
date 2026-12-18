@@ -129,6 +129,7 @@ node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
 | Komut | Kullanım |
 | --- | --- |
 | `pilot.mjs` | Üç sabit sahne, manzara, yerel klip, özgün bölüm kartı ve diyagram. Stok arama ve seçim araçlarının hazırladığı içerik planını, sürüm atıflarını ve mevcut önbelleği kullanır. |
+| `timed-preflight.mjs` | Zamanlı işin girdilerini, kaynak kaydını, önbelleğini ve yerel araçlarını üretimden önce kontrol eder. |
 | `timed.mjs` | Numaralı UTF-8 SRT, dil, isteğe bağlı WAV ve kanal profiliyle yörünge animasyonu üretir. Sahne kimliğiyle yakınlaşma düzenlenebilir veya tek sahneye `--clip` ile kaynak kayıtlı yerel klip atanabilir. Stok araması ve `--content` yoktur. |
 | `sheet.mjs` | Her iki modun eşleşen sürüm JSON ve MP4 dosyalarından 12 karelik PNG üretir. |
 
@@ -153,6 +154,23 @@ node "$pilot\timed.mjs" $rem $job @girdi --scene t1870 --zoom 1.04
 - WAV yoksa video sessizdir. Varsa çözülen ses ile son altyazıdan geç bitenin süresi tam kareye yukarı yuvarlanır. Kısa ses uyarı verir. Yazı hem görüntüde hem seçilebilir altyazıda bulunur. Çift görünürse oynatıcıda altyazıyı kapat.
 - Aynı ayarlarla tekrar çalıştırmak yeni dosya yazmaz. SRT, WAV, profil veya dil değişince yeni klasör kullan. Kontrol görseli ilk ve son kareyle en çok beş geçişin iki yanını seçer. Kalan yerler en geniş aralıklardan doldurulur. En az 12 kare ve kullanılmamış bir PNG adı gerekir.
 
+### Zamanlı işin ön kontrolü
+
+`timed.mjs` ile kullanacağınız girdileri önce `timed-preflight.mjs` komutuna verin. Aşağıdaki örneklerde üstteki değişkenleri kullanın. İkinci komut için iş klasörünün `assets` dizinine klibi ve kaynak kaydını önceden yerleştirin.
+
+```powershell
+node "$pilot\timed-preflight.mjs" $rem $job @girdi
+node "$pilot\timed-preflight.mjs" $rem $job @girdi --clip klip.json
+```
+
+Komut yalnızca yerel dosyaları okur. İş klasörü oluşturmaz, tarayıcı açmaz, render başlatmaz ve internete bağlanmaz. Yalnızca güvenilir kurulu araçları ve doğrudan yerel yolları kullanın. Bağlantı, ağ yolu veya URL vermeyin. FFmpeg ve ffprobe standart program adlarıyla aranır.
+
+- Çıkış kodu `0` ise denetim geçti. `1` ise JSON içindeki `errors` ile belirtilen sorunları düzeltin. `unchecked` ilgili adımın tamamlanmadığını gösterir.
+- `plan` alanında en boy oranı, tam kareye yuvarlanan süre (saniye), kare sayısı, kare hızı ve sahne sayısı bulunur. `warnings` planlayıcının uyarılarını gösterir.
+- `ffmpeg` tam FFmpeg biçimlerini, kodlayıcıları ve ffprobe erişimini özetler. `browser: found` sabit CLI sürümüyle tarayıcı dosyasının bulunduğunu gösterir. Tarayıcının açılacağı veya tüm karelerin çözüleceği garantisi vermez.
+- `clip` yoksa `none`, varsa sahne ve yerleşim bilgileri görünür. `source: valid-record` yerel atıf kaydı ve dosya özetinin eşleştiğini gösterir. Kullanım hakkını ayrıca doğrulayın. Rapor kaynak metinlerini, adresleri ve dosya yollarını içermez.
+- `cache` yeni işte `new`, geçerli revizyonda `revision`, değişiklik yoksa `unchanged` olur. Son kaydın klibi otomatik denetlenir. Farklı girdiler veya değişmiş atıf için önceki işi koruyup yeni klasör seçin.
+
 ### Zamanlı tek klip
 
 Önceki Zivora sürümüyle oluşturulmuş zamanlamalı işlerde eski çıktı klasörünü saklayın; bu sürümle yeni bir iş klasörü açın.
@@ -172,12 +190,14 @@ Sonraki çağrılarda `--clip` yazmasanız da atama korunur. Kayıt dosyasının
 ### Çevrimdışı kontroller
 
 ```powershell
-node --test "$pilot\planner.test.mjs" "$pilot\sources.test.mjs"
+node --test "$pilot\planner.test.mjs" "$pilot\sources.test.mjs" "$pilot\timed-preflight.test.mjs"
 node "$pilot\timed-acceptance.mjs" $rem
 node "$pilot\timed-clip-acceptance.mjs" $rem
 node "$pilot\acceptance.mjs" $rem
 node "$pilot\content-acceptance.mjs" $rem
 ```
+
+Ön kontrol testi Node 24 ve tam FFmpeg ile geçici sentetik girdiler hazırlar. Yazma izni kapalıyken dosyaları ve alt süreçleri denetler. Sonraki kabul komutları gerçek render çalıştırır.
 
 Zamanlamalı kabul testi 5,08 saniyelik sentetik tonla Türkçe yatay örneği ve WAV olmadan Almanca dikey örneği üretir. İki kontrol görseli ile sürümler testin yazdırdığı yerel klasörde kalır. Kaynak testlerini yalnız sentetik verilerle çalıştırmak için `VSC_FLOWER_JOB` tanımsız olmalıdır.
 

@@ -1,5 +1,9 @@
 # Değişiklikler
 
+## 2026-12-19
+
+- Video Skill Creator / Zivora için `timed-preflight.mjs` eklendi. Zamanlı işin planını, isteğe bağlı tek klibi, kaynak kaydını, önbelleği ve yerel araçları dosya yazmadan denetler. Sentetik testler ve kullanım örnekleri eklendi.
+
 ## 2026-12-18
 
 - Video Skill Creator / Zivora: Zamanlı planda tek sahneye sessiz yerel MP4, zorunlu kaynak kaydı, dosya doğrulaması ve çevrimdışı görsel revizyon testi eklendi.
