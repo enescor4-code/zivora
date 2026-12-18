@@ -1,0 +1,13 @@
+# Değişiklikler
+
+## 2026-12-18
+
+- Video Skill Creator’a üç sentetik sahneli tek sahne revizyonu pilotu eklendi. Testler sabit kare sınırlarını, önbelleği, ses ve altyazı zamanlarını, değişikliksiz tekrarı ve süre reddini doğrular.
+- Video Skill Creator’da `--narration-wav` ile müziksiz anlatım taraması, kaynak bilgisi, miksin sınırları ve 10 kabul testi eklendi. Sessizlik uyarıları kaynak süresinde sonlanır.
+- Video Skill Creator’da Remotion MP4 kontrolüne `--expect-narration` ile açılan, eşik ve süre ayarlı sessizlik uyarıları ve 12 kabul testi eklendi.
+- Video Skill Creator’a yerel Remotion MP4 kontrolü, sentetik örnek ve 13 senaryolu kabul testi eklendi. H.264, kare sayısı, boyutlar, süre ve istenirse ses doğrulanır.
+- Video Skill Creator’a YouTube Senaryo Yazarı’nın dört dosyası değiştirilmeden eklendi. Yerel Türkçe örnekte Senaryo DNA Kartı, metin yazımı, ±%3 karakter toleransı, süre tahmini ve altı kelimelik eşleşme kontrolü denendi.
+
+## 2026-12-15
+
+- Video Skill Creator için gizli yerel Git deposu oluşturuldu. Üç boş beceri klasörü, README, kaynak tablosu ve değişiklik günlüğü eklendi.

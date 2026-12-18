@@ -1,0 +1,85 @@
+# Zivora
+
+Yapay zekâ ajanlarının video üretirken kullanacağı becerileri (skill) bir araya getiren özel bir pakettir. Bu özel depoda test edilmiş yerel prototip kaynakları bulunur.
+
+## Klasörler
+
+- `skills/kendi/` — Kendi geliştirdiğimiz beceriler
+
+Model ve proje medyası bu depoya dahil değildir.
+
+## YouTube Senaryo Yazarı
+
+[YouTube Senaryo Yazarı](skills/kendi/youtube-senaryo-yazari/SKILL.md), yerel referans metinlerden anlatım temposunu, açılışı ve bölüm yapısını çıkarır. Ajan bu bulguları Senaryo DNA Kartı’na kaydeder ve yeni konu için seslendirmeye hazır bir metin yazar.
+
+Kartları, referansları, senaryoları ve üretim günlüğünü deponun dışında bir çalışma klasöründe tut. Yerel ölçüm için Python 3 ve standart kütüphanesi yeterlidir.
+
+Örnek PowerShell komutunu depo kökünde çalıştır. Dosya yollarını kendi çalışma klasörüne göre değiştir.
+
+```powershell
+python .\skills\kendi\youtube-senaryo-yazari\scripts\metin_olc.py ..\calisma\metin.txt --hedef 900 --tolerans 3 --cpm 900 --referans ..\calisma\referans.txt --ngram 6
+```
+
+Örnekte hedef, boşluklarla birlikte 900 karakterdir. Kullanıcının belirlediği karakter hedeflerinde ±%3 için `--tolerans 3` kullan. Süre tahmini dakikada 900 karakter varsayar. Betik yalnızca verilen referanslarda art arda en az altı kelimesi aynı olan bölümleri işaretler.
+
+## Remotion MP4 kontrolü
+
+[Kontrol betiği](tools/remotion-export/check.mjs) yerel MP4’ü değiştirmeden okur. PowerShell’de depo kökünden çalıştır. Boyutları, kare sayısını ve saniyedeki kare sayısını (fps) planlanan çıktıdan al. Kısmi render için yalnızca dışa aktarılan kareleri say.
+
+```powershell
+node .\tools\remotion-export\check.mjs "D:\video\ornek.mp4" --width 640 --height 360 --frames 48 --fps 24
+```
+
+- İlk video akışı H.264 olmalı. Kapak görselleri sayılmaz. Çözülen kare sayısı ve piksel boyutları tam eşleşmeli.
+- Beklenen süre kare sayısının fps’ye bölümüdür. Örnekte hem video hem dosya süresi 2 saniye olmalı. Yuvarlama payı yarım karedir.
+- Yalnızca girdi ses gerektiriyorsa `--require-audio` ekle. Bu seçenek ilk ses akışında okunabilir veri arar. Ses seviyesini veya içeriğini ölçmez.
+- Betik PATH üzerindeki `ffprobe` aracını kullanır. Gerekirse `--ffprobe "D:\araçlar\ffprobe.exe"` ile yolunu ver. Çıkış kodu başarıda `0`, uyumsuzlukta `1`, kullanım veya okuma hatasında `2` olur.
+
+### Anlatım beklenen videolarda sessizlik
+
+Yalnızca kullanıcı veya iş tanımı seslendirme bekliyorsa `--expect-narration` ekle. MP4’te okunabilir ses akışı yoksa kontrol `1` koduyla biter. Video ve ses kontrolleri geçince yerel FFmpeg seçilen kaynağı tarar. Rapor kaynak türünü ve dosya yolunu gösterir. **Sessizlik yalnızca uyarı verir** ve çıkış kodu `0` kalır.
+
+- Müzik eklenmeden önceki anlatımı incelemek için `--narration-wav` ile yerel WAV dosyasını ver. Betik yalnızca bu kaydı tarar. MP4’ün sesini değiştirmez ve iki dosyaya da yazmaz. Zamanlar WAV’ın başlangıcına göredir ve çözülen sesin sonunda biter. Kayıt videodan kısaysa kalan süre taranmaz.
+- WAV verilmezse MP4’ün ilk ses akışında yalnızca ses enerjisi ölçülür. Müzik ve ortam sesi boşlukları gizleyebilir. Sıfır uyarı, anlatımın kesintisiz olduğunu doğrulamaz. Bilinçli duraklamaları dinleyerek değerlendir.
+
+```powershell
+node .\tools\remotion-export\check.mjs "D:\video\ornek.mp4" --width 640 --height 360 --frames 48 --fps 24 --expect-narration --narration-wav "D:\video\anlatim.wav" --silence-db=-40 --silence-min 1
+```
+
+- Varsayılan eşik −40 dB, minimum süre 1 saniyedir. `--silence-db` için −120 ile 0 arasında bir değer ve negatif sayılarda eşittir işareti kullan. `--silence-min` saniye cinsindendir ve en az `0.001` olmalıdır. Ondalık değerlerde nokta kullan.
+- Örneğin `Uyarı · Sessizlik · 0.25–1.75 sn` satırı, başlangıç ve bitişi saniye olarak gösterir. Eşiği yükseltmek daha yüksek sesleri de sessiz sayar. Minimum süreyi uzatmak kısa duraklamaları eler.
+- Aralıklar en fazla üç ondalık basamakla gösterilir. Mikste AAC kodlayıcısının eklediği dolgu, uyarıyı ses akışının veya çıktının sonundan ileri taşımaz.
+- Gerekirse `--ffmpeg "D:\araçlar\ffmpeg.exe"` ile PATH yerine kurulu FFmpeg yolunu ver. WAV okunamazsa veya tarama yapılamazsa çıkış kodu `2` olur. Tüm tarama ayarları yalnızca `--expect-narration` ile kullanılır. Tek başına `--require-audio` tarama yapmaz.
+
+### Kabul testi
+
+Windows x64’te Node.js 24 ve mevcut Remotion CLI 4.0.550 kurulumu ile denendi. Aşağıdaki yolu bu kurulumun `package.json` dosyasını içeren klasörle değiştir.
+
+```powershell
+node .\tools\remotion-export\acceptance.mjs "D:\remotion-local"
+```
+
+Test, kurulu Chrome Headless Shell ile [sentetik örneği](tools/remotion-export/fixture.jsx) 320×180 boyutunda, 24 kare ve 1 saniye olarak üretir. Remotion ile gelen FFmpeg ve ffprobe araçlarını kullanır. 13 temel çıktı kontrolü ve 12 anlatım testine ek olarak 10 senaryoda müzikle örtülen boşlukları, 0,3 saniyelik duraklamayı, dosya sonunu ve WAV seçimini sınar. AAC geçişlerinde 50 ms pay bırakır. WAV aralıklarını ve dosya sonlarını beklenen değerlerle doğrudan karşılaştırır. Girdilerin değişmediğini denetler ve geçici dosyalarını temizler. İlk beklenmeyen sonuçta sıfırdan farklı kodla durur.
+
+## Tek sahne revizyonu · yerel pilot
+
+[Zaman çizelgesi](tools/scene-revision/scenes.json) 640×360 ve 24 fps’dir. Şafak 0–47, Gündüz 48–95, Alacakaranlık 96–143 karelerini kullanır. Sınırlar dahildir. Pilot yalnızca bu üç sentetik sahnede yakınlaşmayı değiştirir. Konuşma yerine 6 saniyelik sentetik ton kullanır.
+
+Windows x64’te Node.js 24, yerel Remotion CLI 4.0.550, kurulu Chrome Headless Shell ve PATH’teki FFmpeg ile ffprobe 9.1 ile denendi. FFmpeg’de AAC, mov_text, concat ve framehash desteği gerekir. PowerShell’de depo kökünden çalıştır. `$rem` mevcut kurulumun yoludur.
+
+```powershell
+$rem = 'D:\remotion-local'
+$pilot = '.\tools\scene-revision'
+$out = Join-Path $pilot ('out\deneme-' + [guid]::NewGuid())
+node "$pilot\pilot.mjs" $rem $out
+node "$pilot\pilot.mjs" $rem $out --scene 2 --zoom 1.08
+node "$pilot\acceptance.mjs" $rem
+```
+
+- İlk komut üç sessiz H.264 parçası, ses ve altyazı için ortak `tracks.mp4` ve ilk video `v1.mp4` dosyasını üretir.
+- İkinci komut 2. sahnenin son yakınlaşmasını 1,45’ten 1,08’e indirir. Remotion yalnızca 48–95 karelerini üretir. FFmpeg, 1. ve 3. sahnenin mevcut parçalarını yeni parçayla birleştirir. Görüntü, AAC ve seçilebilir altyazıyı `-c copy` ile yeni `v2.mp4` dosyasına aktarır. İlk video korunur.
+- Her sürümün `.json` dosyası kare aralıklarını, yakınlaşmaları, render edilen sahneleri ve SHA-256 değerlerini tutar. `.ffconcat` dosyasında parça sırası bulunur. Aynı klasördeki son sürüm temel alınır. Pilot kaynağı değişirse veya üretim yarıda kalırsa yeni boş klasör kullan.
+- `--scene` 1, 2 veya 3 olabilir. `--zoom` 1 ile 2 arasındadır. Aynı değeri tekrarlamak veya seçenek vermemek son çıktıyı korur. `--scene 2 --zoom 1.10 --frames 49` isteği sabit 48 kareyi değiştireceği için üretimden önce reddedilir.
+- Kabul testi yeni bir geçici klasör açıp yolunu yazdırır. Sırayla 2, 1 ve 3. sahneleri düzenler. Her seferinde 144 karenin zamanını ve görüntü özetini, önceki dosyaların özetlerini ve yazma zamanlarını, ses ve altyazı paketlerinin içeriğiyle zamanlarını karşılaştırır. İki geçişi aşan altyazı 1,75–4,25 saniye arasında kalmalıdır. Değişikliksiz tekrarları ve süre reddini de sınar. Hata durumunda sıfırdan farklı kodla çıkar.
+
+Windows x64 ve Node.js 24 gerekir. Ayrı bir klasörde npm install --save-exact remotion@4.0.550 @remotion/cli@4.0.550 react@19.2.4 react-dom@19.2.4 çalıştırıp yerel Remotion CLI ile browser ensure çalıştır. FFmpeg ve ffprobe yerel PATH üzerinde görünmeli. Pilot komutlarında kurulum klasörünü göster. Whisper ve Kokoro motorları bu kaynak kopyasında paketlenmez.

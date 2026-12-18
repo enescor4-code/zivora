@@ -1,0 +1,8 @@
+{
+  "fps": 24, "width": 640, "height": 360,
+  "scenes": [
+    {"id": 1, "first": 0,  "last": 47,  "zoom": 1.12},
+    {"id": 2, "first": 48, "last": 95,  "zoom": 1.45},
+    {"id": 3, "first": 96, "last": 143, "zoom": 1.16}
+  ]
+}
