@@ -21,3 +21,6 @@
 ## İsteğe bağlı yerel araçlar
 
 - Remotion Extras demosu ve Windows üzerinde ayrı WhisperX CPU denemesi eklendi. Paketler, Python, medya ve model dosyaları depoya dahil değildir.
+
+
+- İsteğe bağlı, zamanlı ses efekti kanalı ve Openverse aday araması eklendi. Uygulama, model, ses ve test çıktıları depoya eklenmedi.

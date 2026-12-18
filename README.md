@@ -168,3 +168,8 @@ Zamanlamalı kabul testi 5,08 saniyelik sentetik tonla Türkçe yatay örneği v
 
 - [Remotion Extras örneği](skills/kendi/remotion-yerel/SKILL.md): üç saniyelik hareketli diyagram.
 - [WhisperX CPU denemesi](tools/whisperx-cpu/TEST.md): kısa İngilizce WAV için isteğe bağlı, yalıtılmış zamanlama testi. Whisper.cpp varsayılan kalır.
+
+
+## İsteğe bağlı ses tasarımı
+
+[Ses tasarımı kılavuzu](tools/sound-design/README.md), yerel WAV efektlerini ayrı kanalda zamanlamayı ve Openverse üzerinden lisans incelemesi için aday bulmayı anlatır. Varsayılan video ve seslendirme akışı değişmez. VoiceStudio denemesi yalnızca yereldir; masaüstü ve CLI üretimi doğrulanmadı.
