@@ -2,6 +2,9 @@
 
 ## 2026-12-18
 
+- Video Skill Creator’a anahtarsız Commons araması, isteğe bağlı Pexels ve Pixabay araması, 24 saatlik Pixabay önbelleği ve sürüme göre klip atıfları eklendi. Yedi çevrimdışı test ve yerel çiçek kesitiyle üç sürüm kontrolü geçti.
+- Video Skill Creator sahne pilotuna yerel MP4, hareketli bölüm kartı ve etiketli diyagram eklendi. Remotion ile gelen FFmpeg kullanılıyor. Sentetik demo ve kabul testi kadrajı, süreyi, önbelleği, ses ve altyazı zamanlarını doğrular.
+
 - Video Skill Creator’a üç sentetik sahneli tek sahne revizyonu pilotu eklendi. Testler sabit kare sınırlarını, önbelleği, ses ve altyazı zamanlarını, değişikliksiz tekrarı ve süre reddini doğrular.
 - Video Skill Creator’da `--narration-wav` ile müziksiz anlatım taraması, kaynak bilgisi, miksin sınırları ve 10 kabul testi eklendi. Sessizlik uyarıları kaynak süresinde sonlanır.
 - Video Skill Creator’da Remotion MP4 kontrolüne `--expect-narration` ile açılan, eşik ve süre ayarlı sessizlik uyarıları ve 12 kabul testi eklendi.

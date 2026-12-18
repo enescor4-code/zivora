@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {execFileSync, spawnSync} from 'node:child_process';
+import {checks} from './verify.mjs';
+import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {mkdtempSync, readFileSync, readdirSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -27,27 +28,7 @@ function run(args, expected, status = 0) {
   return log;
 }
 
-function packets(name, stream) {
-  const json = execFileSync('ffprobe.exe', ['-v', 'error', '-select_streams', stream,
-    '-show_packets', '-show_data_hash', 'sha256', '-show_entries',
-    'packet=pts_time,dts_time,duration_time,data_hash', '-of', 'json', file(name)], options);
-  return JSON.parse(json).packets;
-}
-
-function frames(name, count) {
-  const data = execFileSync('ffmpeg.exe', ['-v', 'error', '-nostdin', '-i', file(name),
-    '-map', '0:v:0', '-fps_mode', 'passthrough', '-f', 'framehash', '-'], options);
-  assert.match(data, /#tb 0: 1\/24\s/);
-  const rows = data.split(/\r?\n/).filter(line => line.startsWith('0,'));
-  assert.equal(rows.length, count, name);
-  return rows.map((line, i) => {
-    const [, , pts, duration, , digest] = line.split(',').map(value => value.trim());
-    assert.equal(Number(pts), i, name);
-    assert.equal(Number(duration), 1);
-    assert.match(digest, /^[a-f0-9]{64}$/);
-    return digest;
-  });
-}
+const {frames, packets} = checks(root, dir);
 
 function verify(version, ids) {
   const output = `v${version}.mp4`;

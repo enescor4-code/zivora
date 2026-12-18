@@ -1,12 +1,12 @@
 # Zivora
 
-Yapay zekâ ajanlarının video üretirken kullanacağı becerileri (skill) bir araya getiren özel bir pakettir. Bu özel depoda test edilmiş yerel prototip kaynakları bulunur.
+Yapay zekâ ajanlarının video üretirken kullanacağı becerileri (skill) bir araya getiren özel bir pakettir. Bu açık depo, test edilmiş Zivora prototipinin kaynak kodunu içerir.
 
 ## Klasörler
 
 - `skills/kendi/` — Kendi geliştirdiğimiz beceriler
 
-Model ve proje medyası bu depoya dahil değildir.
+Modeller, programlar ve proje medyası bu depoya dahil değildir.
 
 ## YouTube Senaryo Yazarı
 
@@ -63,9 +63,9 @@ Test, kurulu Chrome Headless Shell ile [sentetik örneği](tools/remotion-export
 
 ## Tek sahne revizyonu · yerel pilot
 
-[Zaman çizelgesi](tools/scene-revision/scenes.json) 640×360 ve 24 fps’dir. Şafak 0–47, Gündüz 48–95, Alacakaranlık 96–143 karelerini kullanır. Sınırlar dahildir. Pilot yalnızca bu üç sentetik sahnede yakınlaşmayı değiştirir. Konuşma yerine 6 saniyelik sentetik ton kullanır.
+[Zaman çizelgesi](tools/scene-revision/scenes.json) 640×360 ve 24 fps’dir. Şafak 0–47, Gündüz 48–95, Alacakaranlık 96–143 karelerini kullanır. Sınırlar dahildir. Varsayılan üç manzaranın yakınlaşması değiştirilebilir. Her sahneye klip veya hareketli grafik de konabilir. Konuşma yerine 6 saniyelik sentetik ton kullanır.
 
-Windows x64’te Node.js 24, yerel Remotion CLI 4.0.550, kurulu Chrome Headless Shell ve PATH’teki FFmpeg ile ffprobe 9.1 ile denendi. FFmpeg’de AAC, mov_text, concat ve framehash desteği gerekir. PowerShell’de depo kökünden çalıştır. `$rem` mevcut kurulumun yoludur.
+Windows x64’te Node.js 24, yerel Remotion CLI 4.0.550, kurulu Chrome Headless Shell ve Remotion paketindeki FFmpeg ve ffprobe 7.1 ile denendi. Pilot bunları doğrudan `@remotion/compositor-win32-x64-msvc` klasöründen çalıştırır. PowerShell’de depo kökünden çalıştır. `$rem` mevcut kurulumun yoludur.
 
 ```powershell
 $rem = 'D:\remotion-local'
@@ -82,4 +82,41 @@ node "$pilot\acceptance.mjs" $rem
 - `--scene` 1, 2 veya 3 olabilir. `--zoom` 1 ile 2 arasındadır. Aynı değeri tekrarlamak veya seçenek vermemek son çıktıyı korur. `--scene 2 --zoom 1.10 --frames 49` isteği sabit 48 kareyi değiştireceği için üretimden önce reddedilir.
 - Kabul testi yeni bir geçici klasör açıp yolunu yazdırır. Sırayla 2, 1 ve 3. sahneleri düzenler. Her seferinde 144 karenin zamanını ve görüntü özetini, önceki dosyaların özetlerini ve yazma zamanlarını, ses ve altyazı paketlerinin içeriğiyle zamanlarını karşılaştırır. İki geçişi aşan altyazı 1,75–4,25 saniye arasında kalmalıdır. Değişikliksiz tekrarları ve süre reddini de sınar. Hata durumunda sıfırdan farklı kodla çıkar.
 
-Windows x64 ve Node.js 24 gerekir. Ayrı bir klasörde npm install --save-exact remotion@4.0.550 @remotion/cli@4.0.550 react@19.2.4 react-dom@19.2.4 çalıştırıp yerel Remotion CLI ile browser ensure çalıştır. FFmpeg ve ffprobe yerel PATH üzerinde görünmeli. Pilot komutlarında kurulum klasörünü göster. Whisper ve Kokoro motorları bu kaynak kopyasında paketlenmez.
+### Yerel klip ve özgün hareketli grafikler
+
+Yukarıdaki `$rem` ve `$pilot` değerleriyle çalıştır.
+
+```powershell
+node "$pilot\demo.mjs" $rem
+node "$pilot\content-acceptance.mjs" $rem
+```
+
+İlk komut her seferinde yeni bir `out\demo-*` klasörü açar ve yolunu yazdırır. `v1.mp4` içinde sırasıyla hareketli bölüm kartı, dağların üzerinde yükselen güneş ve etiketleri açılan bir diyagram görünür. Dağ klibi de [yerel kodla](tools/scene-revision/summit.jsx) üretilir. Klipte 880 Hz ton vardır. Nihai videoda yalnız ortak 330 Hz test tonu duyulur. Üç seçilebilir altyazı korunur. Grafikler yerel sistem yazı tipini kullanır.
+
+**Kendi işinde kullanmak için** kişisel medyayı deponun dışında tut. Yerel bir iş klasörünün içinde `assets` aç. Klibi ve UTF-8 biçimindeki `plan.json` dosyasını buraya koy. Örnek plan aşağıdadır.
+
+```json
+{
+  "1": {"type":"chapter","title":"İlk ışık","kicker":"GÜNEŞİN İZİ / 01","endFrame":38},
+  "2": {"type":"clip","path":"dağ yolu.mp4","startFrame":12,"fit":"cover"},
+  "3": {"type":"diagram","title":"Güneşin yolu","labels":["Şafak","Öğle","Gün batımı"],
+        "palette":["#102636","#fff2ce","#ff8651"],"startFrame":1,"endFrame":39}
+}
+```
+
+```powershell
+$isKlasoru = 'D:\video-isleri\deneme'
+node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
+```
+
+- Anahtarlar sahne numaralarıdır. Örneğin yalnız 2. sahneyi değiştirmek için JSON içinde sadece `"2"` alanını ver. Belirtilmeyen sahneler son sürümdeki hâlini korur. İlk çalıştırmada manzara kullanılır. `{"2":null}` manzarayı geri getirir. `--zoom` da seçilen sahneyi manzaraya döndürür.
+- **Klip** için `path`, `assets` altındaki bir MP4’e göreli yoldur. Yerel alt klasörler kullanılabilir. Üst klasör, mutlak yol, URL, bağlantı ve aygıt adları reddedilir. Sıfırdan başlayan, kare pikselli video kullan. `startFrame` varsayılan olarak 0’dır ve 24 fps zaman çizelgesinde ölçülür. 12 değeri ilk yarım saniyeyi atlar. Ardından iki tam saniye gerekir. Fazlası kesilir, eksiği reddedilir. `contain` tüm görüntüyü siyah boşluklarla sığdırır ve varsayılandır. `cover` ortadan kırpar. Klip sesi daima kapalıdır. FFmpeg yalnız seçili görüntüyü geçici PNG karelerine çözer.
+- **Grafikler** için `title` en fazla 24, kartın `kicker` alanı en fazla 30 karakterdir. Diyagram tam üç `labels` değeri alır, her biri en fazla 12 karakterdir. `palette` arka plan, yazı ve vurgu sırasıyla üç `#RRGGBB` rengidir. Animasyon sahne içindeki `startFrame` ile `endFrame` arasında ilerler. Varsayılanlar 0 ve 47’dir. Başlangıç bitişten küçük olmalıdır. Bu aralığın dışında çizimin ilk veya son hâli görünür.
+- **Önbellek** her çalıştırmada tanımı ve klibin SHA-256 özetini karşılaştırır. Aynı yoldaki klip değişirse seçenek vermeden yeniden çalıştırmak yeterlidir. JSON değiştiyse `--content` ile tekrar ver. Kaynak kodu değişen eski pilot işleri için yeni bir klasör kullan.
+- **Kabul testi** kendi sentetik işinde iki kadrajı, başlangıç karesini, tek sahne değişikliklerini, aynı yolda değişen klibi, geçersiz girdileri ve aynı ayarlara dönünce 144 karenin birebir eşleşmesini sınar. Çözülmüş kareleri, ses ve altyazı paketleriyle zamanlarını karşılaştırır. Dosyalar inceleme için yerelde kalır.
+
+### Wikimedia Commons ve isteğe bağlı stok kaynakları
+
+[Klip arama ve atıf kılavuzu](tools/scene-revision/KAYNAK-ARAMA.md) anahtarsız Commons aramasını, isteğe bağlı Pexels ve Pixabay ayarlarını ve doğrulanmış yerel klibin sahneye eklenmesini anlatır. Arama yalnız onaylı genel sözcüklerle yapılır. Otomatik indirme yoktur. Her sürümün `credits` listesi kullanılan kliplerin kaynaklarını ve değişikliklerini tutar.
+
+Windows x64 ve Node.js 24 gerekir. Ayrı bir klasörde npm install --save-exact remotion@4.0.550 @remotion/cli@4.0.550 react@19.2.4 react-dom@19.2.4 çalıştırıp yerel Remotion CLI ile browser ensure çalıştır. FFmpeg ve ffprobe yerel PATH üzerinde görünmeli. Pilot komutlarında kurulum klasörünü göster.

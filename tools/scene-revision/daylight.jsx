@@ -1,5 +1,6 @@
 import React from 'react';
-import {AbsoluteFill, Composition, registerRoot, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Composition, Img, staticFile, registerRoot, useCurrentFrame} from 'remotion';
+import {Graphic} from './graphics.jsx';
 import plan from './scenes.json';
 
 const palettes = [
@@ -8,9 +9,15 @@ const palettes = [
   ['#7866ac', '#ffdc98', '#594480', '#352f63', '#171b3c', 'Alacakaranlık'],
 ];
 
-function Landscape({zoom}) {
+function Landscape({zoom, content}) {
   const frame = useCurrentFrame();
   const {id, first, last} = plan.scenes.find(s => frame >= s.first && frame <= s.last);
+  if (content?.type === 'clip') {
+    return <AbsoluteFill style={{backgroundColor: 'black'}}>
+      <Img src={staticFile((frame - first) + '.png')} style={{width: '100%', height: '100%', objectFit: content.fit}}/>
+    </AbsoluteFill>;
+  }
+  if (content) return <Graphic content={content} frame={frame - first}/>;
   const t = (frame - first) / (last - first);
   const [sky, sun, far, near, ink, title] = palettes[id - 1];
   const scale = 1 + (zoom - 1) * (0.25 + 0.75 * t);
