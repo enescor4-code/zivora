@@ -171,6 +171,28 @@ Komut yalnızca yerel dosyaları okur. İş klasörü oluşturmaz, tarayıcı a�
 - `clip` yoksa `none`, varsa sahne ve yerleşim bilgileri görünür. `source: valid-record` yerel atıf kaydı ve dosya özetinin eşleştiğini gösterir. Kullanım hakkını ayrıca doğrulayın. Rapor kaynak metinlerini, adresleri ve dosya yollarını içermez.
 - `cache` yeni işte `new`, geçerli revizyonda `revision`, değişiklik yoksa `unchanged` olur. Son kaydın klibi otomatik denetlenir. Farklı girdiler veya değişmiş atıf için önceki işi koruyup yeni klasör seçin.
 
+#### İsteğe bağlı bölüm denetimi
+
+Önce doğru bölümün altyazısını, dilini ve kanal profilini inceleyin. Yalnızca **onayladığınız kopyalardan** aşağıdaki gibi bir beyan hazırlayın. `episodeId` için başlık içermeyen bir kod seçin (8–64 ASCII harfi, rakam, `_` veya `-`). Bu sentetik örneğin çıktısını depo ve iş klasörü dışında UTF-8 `onay.json` olarak saklayın (en çok 4096 bayt).
+
+```powershell
+[ordered]@{
+  episodeId = 'ep_7K2M9'
+  lang = 'tr'
+  srtSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath "$pilot\tr.srt").Hash
+  profileSha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath "$pilot\channel.json").Hash
+} | ConvertTo-Json
+```
+
+Kontrolde beyanın kodunu bölüm kaydıyla kendiniz karşılaştırın. Ardından kullanacağınız dosyaları seçin. Yukarıdaki `$girdi` açıkça `--profile` içerir. Beyanı bu aşamada yeniden hesaplamayın.
+
+```powershell
+$onay = Read-Host 'Onay JSON dosyasının yerel yolu'
+node "$pilot\timed-preflight.mjs" $rem $job @girdi --approved-inputs $onay
+```
+
+`approvedInputs: matched` iki dosyanın baytlarının ve `--lang` dil kodunun beyanla eşleştiğini gösterir. Satır sonu değişikliği bile özeti değiştirir. Hata varsa doğru girdileri seçin veya değişikliği yeniden inceleyin. Denetim WAV'ı, senaryo uyumunu, konuşulan dili ve kullanım haklarını doğrulamaz. Üretime yalnızca `ok: true` sonrası aynı girdilerle geçin. `--approved-inputs` yalnız ön kontrolde kullanılır.
+
 ### Zamanlı tek klip
 
 `dd617ea` ile oluşturulmuş klipsiz veya tek klipli işler aynı girdilerle açılabilir.

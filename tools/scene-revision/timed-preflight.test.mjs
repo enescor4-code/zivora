@@ -64,7 +64,7 @@ function fixture(t) {
       {cwd: dir, env: {...tools, ...overrides}, encoding: 'utf8', windowsHide: true});
     assert.deepEqual(snapshot(dir), before);
     assert.equal(result.status, ok ? 0 : 1, result.stderr + result.stdout);
-    assert.doesNotMatch(result.stderr + result.stdout, /secret|https?:|Render ·|zivora-preflight-/i);
+    assert.doesNotMatch(result.stderr + result.stdout, /secret|https?:|Render ·|zivora-preflight-|[a-f0-9]{64}/i);
     if (command === 'timed.mjs') return result.stdout;
     assert.equal(result.stderr, '');
     const data = JSON.parse(result.stdout);
@@ -74,6 +74,59 @@ function fixture(t) {
   }
   return {dir, job, srt, run};
 }
+
+test('Bölüm beyanı · aynı zamanlı başka SRT, farklı kanal ve dil reddedilir', t => {
+  const {dir, srt, job, run} = fixture(t);
+  const channel = join(dir, 'secret-channel.json');
+  const file = join(dir, 'secret-approved.json');
+  write(channel, profile);
+  write(file, {episodeId: 'secret_01', lang: 'TR', srtSha256: hash(srt).toUpperCase(), profileSha256: hash(channel)});
+  const selected = ['--profile', channel];
+  const flag = ['--approved-inputs', file];
+  const args = [...selected, ...flag];
+  const normal = run(selected);
+  assert.equal(Object.hasOwn(normal, 'approvedInputs'), false);
+  assert.deepEqual(run(args), {...normal, approvedInputs: 'matched'});
+  assert.match(run(flag, false).errors[0], /--profile/);
+  assert.match(run([...args, '--lang', 'de'], false).errors[0], /Dil kodu/);
+  write(channel, {...profile, font: 'Secret Font'});
+  assert.deepEqual(run(selected), normal);
+  assert.match(run(args, false).errors[0], /Kanal profili/);
+  write(channel, profile);
+  const original = readFileSync(srt, 'utf8');
+  write(srt, original.replaceAll('\n', '\r\n'));
+  assert.match(run(args, false).errors[0], /SRT bölüm/);
+  write(srt, original.replace('Secret.', 'SecretTwo.'));
+  assert.deepEqual(run(selected), normal);
+  const rejected = run(args, false);
+  assert.equal(rejected.approvedInputs, 'invalid');
+  assert.match(rejected.errors[0], /SRT bölüm/);
+  assert.equal(rejected.ffmpeg, 'unchecked');
+  assert.equal(existsSync(job), false);
+});
+
+test('Bölüm beyanı · bozuk, eksik, yinelenen ve uzak beyanlar güvenle reddedilir', t => {
+  const {dir, srt, run} = fixture(t);
+  const channel = join(dir, 'secret-channel.json');
+  const file = join(dir, 'secret-approved.json');
+  write(channel, profile);
+  const valid = {episodeId: 'secret_02', lang: 'tr', srtSha256: hash(srt), profileSha256: hash(channel)};
+  const args = ['--profile', channel, '--approved-inputs'];
+  const reject = (...files) => assert.equal(run([...args, ...files], false).approvedInputs, 'invalid');
+  reject(file);
+  reject('https://secret.invalid/input.json');
+  reject('//secret/share/input.json');
+  for (const bad of ['{"secret":', null, [], {...valid, lang: 'bad code'}, {...valid, lang: ['tr']},
+    {...valid, episodeId: '../secret'}, {...valid, title: 'Secret'}, {...valid, srtSha256: 'z'.repeat(64)},
+    {...valid, profileSha256: undefined}, {...valid, profileSha256: 'a'.repeat(63)},
+    ' '.repeat(4096) + JSON.stringify(valid), '{"lang":"de",' + JSON.stringify(valid).slice(1)]) {
+    write(file, bad);
+    reject(file);
+  }
+  write(file, valid);
+  reject(file, '--approved-inputs', file);
+  assert.equal(run().cache, 'new');
+});
 
 test('Yatay, dikey, WAV ve sessiz planlar tekrarlanabilir. İş dizini açılmaz', t => {
   const {dir, job, run} = fixture(t);

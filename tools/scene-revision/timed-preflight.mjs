@@ -11,7 +11,7 @@ import {loadPlan, planOptions} from './planner.mjs';
 import {credits} from './rights.mjs';
 import {bindClips, timedSource} from './timed-clips.mjs';
 
-const usage = 'node timed-preflight.mjs <remotion> <iş> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--clip klip.json | --clips liste.json | --scene t1870 --zoom 1.04]';
+const usage = 'node timed-preflight.mjs <remotion> <iş> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json [--approved-inputs onay.json]] [--clip klip.json | --clips liste.json | --scene t1870 --zoom 1.04]';
 const report = {ok: false, plan: null, ffmpeg: 'unchecked', browser: 'unchecked',
   clip: 'unchecked', source: 'unchecked', cache: 'unchecked', warnings: [], errors: []};
 
@@ -43,6 +43,29 @@ function localPath(name, directory = false) {
     requireValid(stat.isDirectory() || (part === path && !directory && stat.isFile()), message);
   }
   return path;
+}
+
+function approvedInputs(options) {
+  const files = options['approved-inputs'];
+  const invalid = 'Bölüm beyanı geçersiz. Tek bir yerel --approved-inputs JSON dosyası ve dört alanı kontrol edin.';
+  requireValid(files.length === 1, invalid);
+  requireValid(options.profile, 'Bölüm denetimi için --profile ile kanal profilini açıkça seçin.');
+  const path = localPath(files[0]);
+  const stat = lstatSync(path, {throwIfNoEntry: false});
+  requireValid(path.toLowerCase().endsWith('.json') && stat?.isFile() && stat.size <= 4096, invalid);
+  const raw = new TextDecoder('utf-8', {fatal: true}).decode(readFileSync(path));
+  const record = JSON.parse(raw);
+  const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
+  // Dört basit metin alanı var. JSON.parse yinelenen anahtarları sessizce ezer.
+  requireValid(record && Object.keys(record).length === 4 && raw.match(/"\s*:/g)?.length === 4 &&
+    typeof record.episodeId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(record.episodeId) &&
+    typeof record.lang === 'string' && digest(record.srtSha256) && digest(record.profileSha256), invalid);
+  const locale = lang => Intl.getCanonicalLocales(lang)[0];
+  requireValid(locale(options.lang) === locale(record.lang), 'Dil kodu bölüm beyanıyla eşleşmiyor.');
+  requireValid(hash(options.srt) === record.srtSha256.toLowerCase(), 'SRT bölüm beyanıyla eşleşmiyor.');
+  requireValid(hash(options.profile) === record.profileSha256.toLowerCase(), 'Kanal profili bölüm beyanıyla eşleşmiyor.');
+  report.approvedInputs = 'matched';
+  return true;
 }
 
 function tool(path, name) {
@@ -222,6 +245,7 @@ function planFor(options) {
 
 function run() {
   const {positionals, values: options} = parseArgs({allowPositionals: true, options: {
+    'approved-inputs': {type: 'string', multiple: true},
     ...planOptions, clip: {type: 'string', multiple: true}, clips: {type: 'string', multiple: true}, scene: {type: 'string'}, zoom: {type: 'string'}, frames: {type: 'string'},
   }});
   requireValid(positionals.length === 2 && options.srt && options.lang, usage);
@@ -232,6 +256,8 @@ function run() {
     requireValid(path.toLowerCase().endsWith(ext) && lstatSync(path, {throwIfNoEntry: false})?.isFile(),
       '--' + key + ' için mevcut bir yerel ' + ext + ' dosyası verin.');
   }
+  if (options['approved-inputs'] && !check('approvedInputs', 'Bölüm beyanı veya girdileri okunamadı. JSON ve dil kodunu kontrol edin.',
+    () => approvedInputs(options))) return;
   for (const key of ['ZIVORA_CHROME', 'ZIVORA_FFMPEG', 'ZIVORA_FFPROBE']) {
     if (process.env[key]) localPath(process.env[key]);
   }
