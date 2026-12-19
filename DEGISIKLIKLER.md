@@ -2,6 +2,8 @@
 
 ## 2026-12-19
 
+- Video Skill Creator / Zivora için iki yerel MP4’ün ses ve altyazı paketlerini, zamanlarını ve toplam süresini dosya yazmadan karşılaştıran isteğe bağlı `revision-tracks.mjs` komutu eklendi.
+
 - Video Skill Creator / Zivora zamanlı ön kontrolüne isteğe bağlı `--approved-inputs` eklendi. SRT, açıkça seçilen kanal profili ve dil kodu onaylı bölüm beyanıyla dosya yazmadan karşılaştırılır.
 
 - Video Skill Creator / Zivora zamanlı işlerinde `--clips` ile 2–4 sessiz yerel klip, sahne başına kaynak denetimi ve yazmasız ön kontrol eklendi. Çoklu klipler yeni iş klasörü gerektirir.

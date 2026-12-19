@@ -220,6 +220,19 @@ node "$pilot\timed.mjs" $rem $job @girdi --clips liste.json
 
 Ön kontrol tüm atamaları `clip` dizisinde gösterir. Atıflar sürüm dosyasında `clips.credits` altında saklanır. `--clips` ile `--clip` veya düzenleme seçeneklerini birleştirmeyin. Sonraki çağrılarda liste otomatik okunur. Yalnız klipsiz sahnelere yakınlaşma uygulayın. Liste veya dosyalar değişirse yeni klasör kullanın.
 
+### Görsel revizyondan sonra ses ve altyazı kontrolü
+
+Depo kökünden iki yerel Zivora MP4’ünü sırayla verin. Bu isteğe bağlı komut yalnızca kurulu ffprobe’u (`ZIVORA_FFPROBE` veya PATH) çalıştırır. Dosya yazmaz, ön kontrol ve render akışından bağımsızdır.
+
+```powershell
+node tools/scene-revision/revision-tracks.mjs "$job\v1.mp4" "$job\v2.mp4"
+node --test tools/scene-revision/revision-tracks.test.mjs
+```
+
+JSON’da `counts` önceki ve sonraki paket sayılarını gösterir. `matched` için sıralı paket içerikleri, PTS, DTS ve paket süreleri eşleşmelidir. `absent` iki dosyada da yok, `added` ve `removed` tek tarafta var demektir. `duration` dosyanın ffprobe ile ölçülen toplam süresini karşılaştırır. Görüntü benzerliği, duyulabilirlik ve altyazı kalitesi değerlendirilmez.
+
+Çıkış kodu `0` için en az bir akış eşleşmeli ve hiçbir fark olmamalı. Fark veya karşılaştırılacak akış olmaması `1`, geçersiz girdi, araç hatası ya da sınır aşımı `2` döndürür. Dosya başına en fazla bir ses, bir altyazı, 60 dakika ve akış başına 200.000 paket desteklenir. Her ffprobe çağrısı 30 saniye ve 40 MiB çıktıyla sınırlıdır. Test, kurulu FFmpeg ile geçici örnekler oluşturup temizler.
+
 ### Çevrimdışı kontroller
 
 ```powershell
