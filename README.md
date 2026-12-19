@@ -130,7 +130,7 @@ node "$pilot\pilot.mjs" $rem $isKlasoru --content plan.json
 | --- | --- |
 | `pilot.mjs` | Üç sabit sahne, manzara, yerel klip, özgün bölüm kartı ve diyagram. Stok arama ve seçim araçlarının hazırladığı içerik planını, sürüm atıflarını ve mevcut önbelleği kullanır. |
 | `timed-preflight.mjs` | Zamanlı işin girdilerini, kaynak kaydını, önbelleğini ve yerel araçlarını üretimden önce kontrol eder. |
-| `timed.mjs` | Numaralı UTF-8 SRT, dil, isteğe bağlı WAV ve kanal profiliyle yörünge animasyonu üretir. Sahne kimliğiyle yakınlaşma düzenlenebilir veya tek sahneye `--clip` ile kaynak kayıtlı yerel klip atanabilir. Stok araması ve `--content` yoktur. |
+| `timed.mjs` | Numaralı UTF-8 SRT, dil, isteğe bağlı WAV ve kanal profiliyle yörünge animasyonu üretir. Sahne kimliğiyle yakınlaşma düzenlenebilir veya bir sahneye `--clip`, 2–4 sahneye `--clips` ile kaynak kayıtlı yerel klip atanabilir. Stok araması ve `--content` yoktur. |
 | `sheet.mjs` | Her iki modun eşleşen sürüm JSON ve MP4 dosyalarından 12 karelik PNG üretir. |
 
 Her mod için ayrı, boş iş klasörü kullan. İki mod da [yerel tarayıcı ayarını](KURULUM.md) izler. Zamanlamalı üretim ve PNG için tam FFmpeg ve ffprobe gerekir. `ZIVORA_FFMPEG` ve `ZIVORA_FFPROBE` ayarlıysa bu dosyalar, aksi halde PATH kullanılır. Remotion'ın Windows paketindeki sınırlı FFmpeg, SRT ve `mov_text` dönüşümü ile `drawtext` ve `tile` filtrelerini içermez. PNG etiketlerinde Windows Arial kullanılır.
@@ -173,7 +173,7 @@ Komut yalnızca yerel dosyaları okur. İş klasörü oluşturmaz, tarayıcı a�
 
 ### Zamanlı tek klip
 
-Önceki Zivora sürümüyle oluşturulmuş zamanlamalı işlerde eski çıktı klasörünü saklayın; bu sürümle yeni bir iş klasörü açın.
+`dd617ea` ile oluşturulmuş klipsiz veya tek klipli işler aynı girdilerle açılabilir.
 
 İlk üretimde veya klipsiz bir işin görsel revizyonunda aynı girdilere `--clip klip.json` ekleyin. Örneğin `tr.srt` planındaki `t1870` için:
 
@@ -186,6 +186,17 @@ node "$pilot\timed.mjs" $rem $job @girdi --clip klip.json
 En fazla 12 saniyelik bir sahne seçin. `fit` varsayılanı `contain` (tam görüntü), alternatif `cover` (kenarları kırpabilir). `startFrame` çıktı kare hızında sıfırdan başlar; fazla süre kesilir, kısa klip reddedilir. Klip sesi alınmaz. Süre, anlatım ve altyazı zamanları değişmez. Atıf sürüm kaydında `clip.credits` altındadır.
 
 Sonraki çağrılarda `--clip` yazmasanız da atama korunur. Kayıt dosyasının adı, içeriği, sahne veya MP4 değişirse yeni iş dizini kullanın. Yakınlaşmayı ayrı çağrıda yalnız klipsiz sahnelere uygulayın.
+
+### Zamanlı işte 2–4 klip
+
+**Yeni bir iş klasörü kullanın.** Başlangıçta yalnız `assets` bulunsun. Eski işe liste eklenmez. `assets/liste.json` bir JSON dizisidir. Her öğeye tek klipteki `type`, `path`, isteğe bağlı `fit` ve `startFrame` ile kendi doğrulanmış `source` kaydını yazın. Her `scene` alanına mevcut plandan benzersiz bir sahne kimliği yazın (örneğin `t125` ve `t3000`). Her sahne için aynı 12 saniye sınırı ve sessiz kullanım geçerlidir.
+
+```powershell
+node "$pilot\timed-preflight.mjs" $rem $job @girdi --clips liste.json
+node "$pilot\timed.mjs" $rem $job @girdi --clips liste.json
+```
+
+Ön kontrol tüm atamaları `clip` dizisinde gösterir. Atıflar sürüm dosyasında `clips.credits` altında saklanır. `--clips` ile `--clip` veya düzenleme seçeneklerini birleştirmeyin. Sonraki çağrılarda liste otomatik okunur. Yalnız klipsiz sahnelere yakınlaşma uygulayın. Liste veya dosyalar değişirse yeni klasör kullanın.
 
 ### Çevrimdışı kontroller
 

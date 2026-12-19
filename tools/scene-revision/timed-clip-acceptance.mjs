@@ -18,8 +18,8 @@ const file = join(assets, 'test.mp4');
 const descriptor = join(assets, 'klip.json');
 const flag = ['--clip', 'klip.json'];
 
-function run(command, args, fails = false) {
-  const result = spawnSync(command, args, {windowsHide: true, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024});
+function run(command, args, fails = false, encoding = 'utf8') {
+  const result = spawnSync(command, args, {windowsHide: true, encoding, maxBuffer: 8 * 1024 * 1024});
   if (result.error) throw result.error;
   const log = result.stdout + result.stderr;
   if (fails) {
@@ -29,14 +29,14 @@ function run(command, args, fails = false) {
   return result.stdout;
 }
 
-function timed(args, fails) {
-  return run(process.execPath, [local('timed.mjs'), root, video, '--srt', srt, '--lang', 'tr', '--wav', wav,
+function timed(args, fails, job = video, entry = 'timed.mjs') {
+  return run(process.execPath, [local(entry), root, job, '--srt', srt, '--lang', 'tr', '--wav', wav,
     '--profile', local('channel.json'), ...args], fails);
 }
 
-function snapshot() {
-  return readdirSync(video, {withFileTypes: true}).filter(entry => entry.isFile()).map(entry => {
-    const path = join(video, entry.name);
+function snapshot(job = video) {
+  return readdirSync(job, {withFileTypes: true}).filter(entry => entry.isFile()).map(entry => {
+    const path = join(job, entry.name);
     return [entry.name, hash(path), statSync(path, {bigint: true}).mtimeNs];
   });
 }
@@ -44,11 +44,11 @@ function snapshot() {
 function packets(name, stream) {
   return JSON.parse(run(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_packets', '-show_data_hash',
     'sha256', '-show_entries', 'packet=pts_time,dts_time,duration_time,data_hash,size', '-of', 'json',
-    join(video, name)])).packets;
+    resolve(video, name)])).packets;
 }
 
 function frames(name) {
-  const text = run(ffmpeg, ['-v', 'error', '-nostdin', '-i', join(video, name), '-map', '0:v:0',
+  const text = run(ffmpeg, ['-v', 'error', '-nostdin', '-i', resolve(video, name), '-map', '0:v:0',
     '-fps_mode', 'passthrough', '-f', 'framehash', '-']);
   assert.match(text, /#tb 0: 1\/24/);
   const rows = text.split(/\r?\n/).filter(line => line.startsWith('0,'));
@@ -123,3 +123,57 @@ copyFileSync(join(assets, 'copy.mp4'), file);
 assert.deepEqual(snapshot(), after);
 run(process.execPath, [local('sheet.mjs'), manifest, join(dir, 'kontrol.png')]);
 console.log('12 s / 288 kare; yalnız 120–167 değişti. Geçersiz girdiler ve tekrarlı çağrılar çıktılara dokunmadı.');
+
+const multi = join(dir, 'multi');
+const folder = join(multi, 'assets');
+mkdirSync(folder, {recursive: true});
+function color(scene, id, tint, fit) {
+  const path = tint + '.mp4';
+  const dest = join(folder, path);
+  run(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'color=' + tint + ':size=320x180:rate=24:duration=6',
+    '-f', 'lavfi', '-i', 'sine=frequency=' + (900 + id) + ':duration=6', '-c:v', 'libx264', '-c:a', 'aac', dest]);
+  return {scene, type: 'clip', path, fit, startFrame: 24, source: {...source, assetId: 'commons:' + id,
+    sourcePage: 'https://commons.wikimedia.org/wiki/File:Zivora_test_' + tint + '.mp4',
+    changes: 'Ses kapatıldı ve son beş saniye kullanıldı.', sha256: hash(dest)}};
+}
+const list = [color('t7000', 2, 'blue', 'cover'), color('t0', 3, 'red', 'contain')];
+const flags = ['--clips', 'liste.json'];
+const saveList = rows => writeFileSync(join(folder, flags[1]), JSON.stringify(rows));
+saveList([list[0], {...list[1], source: list[0].source}]);
+timed(flags, true, multi);
+assert.deepEqual(readdirSync(multi), ['assets']);
+saveList(list);
+timed(flags, true); // Tek klipli işe liste eklenemez.
+assert.deepEqual(snapshot(), after);
+timed(flags, false, multi);
+const result = JSON.parse(readFileSync(join(multi, 'v1.json'), 'utf8'));
+assert.deepEqual(result.clips.credits.map(c => [c.sceneId, c.sha256]), list.map(c => [c.scene, c.source.sha256]));
+const output = join(multi, 'v1.mp4');
+const visual = frames(output);
+for (let i = 0; i < visual.length; i++) assert.equal(visual[i] !== original[i], i < 120 || i >= 168, 'Kare ' + i);
+const pixels = run(ffmpeg, ['-v', 'error', '-i', output, '-vf', 'crop=2:2:320:100,scale=1:1,format=rgb24',
+  '-fps_mode', 'passthrough', '-f', 'rawvideo', '-'], false, 'hex').match(/.{6}/g);
+assert.equal(pixels.length, 288);
+assert.ok(pixels.slice(0, 120).every(rgb => /^f.0.0.$/.test(rgb)));
+assert.ok(pixels.slice(168).every(rgb => /^0.0.f.$/.test(rgb)));
+const streams = JSON.parse(run(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type:format=duration', '-of', 'json', output]));
+assert.deepEqual(streams, info);
+for (const stream of ['a:0', 's:0']) {
+  const baseline = packets('v1.mp4', stream);
+  assert.deepEqual(packets(output, stream), baseline);
+  console.log('Çoklu', stream, baseline.length, 'paket eşit');
+}
+const last = packets(output, 's:0').filter(p => +p.size > 2).at(-1);
+assert.deepEqual([+last.pts_time, +last.duration_time], [11, 1]);
+assert.match(run(ffmpeg, ['-v', 'error', '-i', output, '-map', '0:s:0', '-f', 'srt', '-']), /Bitiş\.\s*$/);
+const state = snapshot(multi);
+const check = JSON.parse(timed([], false, multi, 'timed-preflight.mjs'));
+assert.equal(check.cache, 'unchanged');
+assert.deepEqual(check.clip.map(c => c.scene), list.map(c => c.scene));
+for (const args of [[], flags]) assert.match(timed(args, false, multi), /Değişiklik yok/);
+timed(['--scene', 't0', '--zoom', '1.04'], true, multi);
+saveList([list[0], {...list[1], fit: 'cover'}]);
+timed([], true, multi);
+saveList(list);
+assert.deepEqual(snapshot(multi), state);
+console.log('Çoklu · yalnız 0–119 kırmızı ve 168–287 mavi · son altyazı 11–12 s · önbellek korundu.');

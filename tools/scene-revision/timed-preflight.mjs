@@ -9,8 +9,9 @@ import {asset, hash, validate} from './content.mjs';
 import {local} from './media.mjs';
 import {loadPlan, planOptions} from './planner.mjs';
 import {credits} from './rights.mjs';
+import {bindClips, timedSource} from './timed-clips.mjs';
 
-const usage = 'node timed-preflight.mjs <remotion> <iş> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--clip klip.json | --scene t1870 --zoom 1.04]';
+const usage = 'node timed-preflight.mjs <remotion> <iş> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--clip klip.json | --clips liste.json | --scene t1870 --zoom 1.04]';
 const report = {ok: false, plan: null, ffmpeg: 'unchecked', browser: 'unchecked',
   clip: 'unchecked', source: 'unchecked', cache: 'unchecked', warnings: [], errors: []};
 
@@ -88,6 +89,13 @@ function prerequisites(root, audio) {
   return full && installed;
 }
 
+function clipTools(installed) {
+  requireValid(installed, 'Klip denetimi için önce yerel Remotion ortamını düzeltin.');
+  const encoder = tool(installed.ffmpeg, 'ffmpeg');
+  requireValid(/\bpng\s/.test(inspect(encoder, '-encoders')), 'Klip için PNG destekleyen FFmpeg seçin.');
+  return {encoder, probe: tool(installed.ffprobe, 'ffprobe')};
+}
+
 function bind(name, dir, plan, installed) {
   const raw = readFileSync(asset(dir, name, '.json'), 'utf8');
   const map = JSON.parse(raw);
@@ -101,10 +109,7 @@ function bind(name, dir, plan, installed) {
   const entry = map[id];
   requireValid(entry?.type === 'clip', 'Klip için type=clip belirtin.');
   const {source, ...description} = entry;
-  requireValid(installed, 'Klip denetimi için önce yerel Remotion ortamını düzeltin.');
-  const encoder = tool(installed.ffmpeg, 'ffmpeg');
-  const probe = tool(installed.ffprobe, 'ffprobe');
-  requireValid(/\bpng\s/.test(inspect(encoder, '-encoders')), 'Klip için PNG destekleyen FFmpeg seçin.');
+  const {probe} = clipTools(installed);
   let validated;
   try {
     validated = validate(description, frames, plan.fps, dir, probe);
@@ -147,9 +152,21 @@ function job(dir, options, plan, installed) {
     report.clip = 'invalid';
     throw new Problem('Tek --clip verin. Yakınlaşmayı ayrı çağrıda yapın.');
   }
+  const source = previous && timedSource(plan, options, previous);
   const name = options.clip?.[0] ?? previous?.clip?.name;
   let clip;
-  if (name !== undefined) {
+  if (options.clips || previous?.clips) {
+    const multi = check('clip', 'Listeyi, 2–4 farklı sahneyi, MP4 ve kaynak kayıtlarını kontrol edin. --clips için ayrı iş klasörü kullanın.', () => {
+      const {encoder, probe} = clipTools(installed);
+      return bindClips(options, previous, names, dir, plan, encoder, probe);
+    });
+    if (!multi) {
+      report.source = 'invalid';
+      return;
+    }
+    report.clip = multi.credits.map(({sceneId: scene, frames, fit, startFrame}) => ({scene, frames, fit, startFrame}));
+    report.source = 'valid-record';
+  } else if (name !== undefined) {
     clip = check('clip', 'assets altındaki klip JSON dosyasını ve yerel klip araçlarını kontrol edin.',
       () => bind(name, dir, plan, installed));
     if (!clip) return;
@@ -157,7 +174,7 @@ function job(dir, options, plan, installed) {
     report.clip = report.source = 'none';
   }
   if (!previous) {
-    requireValid(!editing && names.every(n => clip && n === 'assets'),
+    requireValid(!editing && names.every(n => (clip || options.clips) && n === 'assets'),
       'İlk üretim için boş bir klasör kullanın. Klip varsa yalnız assets bulunabilir. Düzenlemeyi sonraya bırakın.');
     report.cache = 'new';
     return;
@@ -166,9 +183,6 @@ function job(dir, options, plan, installed) {
     report.source = 'stale';
     throw new Problem('Klip veya kayıtlı atıf değişmiş. Kaydı geri yükleyin ya da yeni iş klasörü kullanın.');
   }
-  const source = createHash('sha256').update(JSON.stringify(plan))
-    .update(hash(local('planned.jsx'))).update(hash(local('timed.mjs')))
-    .update(hash(resolve(options.srt))).update(options.wav ? hash(resolve(options.wav)) : '').digest('hex');
   requireValid(previous.source === source && previous.tracks === hash(cached(dir, 'tracks.mp4'))
     && previous.scenes.length === plan.scenes.length, stale);
   const {min, max} = plan.profile.zoom;
@@ -181,7 +195,7 @@ function job(dir, options, plan, installed) {
       old.sha256 === hash(cached(dir, 's' + scene.id + '-v' + old.version + '.mp4')), stale);
     if (editing && scene.id === options.scene) {
       const zoom = Number(options.zoom);
-      requireValid(scene.id !== clip?.id && zoom >= min && zoom <= max &&
+      requireValid(!scene.content && scene.id !== clip?.id && zoom >= min && zoom <= max &&
         (options.frames === undefined || Number(options.frames) === scene.last - scene.first + 1),
       'Klipsiz bir sahnede sabit süreyi koruyun ve profil aralığında --zoom verin.');
       changed = zoom !== old.zoom;
@@ -208,7 +222,7 @@ function planFor(options) {
 
 function run() {
   const {positionals, values: options} = parseArgs({allowPositionals: true, options: {
-    ...planOptions, clip: {type: 'string', multiple: true}, scene: {type: 'string'}, zoom: {type: 'string'}, frames: {type: 'string'},
+    ...planOptions, clip: {type: 'string', multiple: true}, clips: {type: 'string', multiple: true}, scene: {type: 'string'}, zoom: {type: 'string'}, frames: {type: 'string'},
   }});
   requireValid(positionals.length === 2 && options.srt && options.lang, usage);
   const [root, dir] = positionals.map(p => localPath(p, true));

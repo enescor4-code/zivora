@@ -2,6 +2,8 @@
 
 ## 2026-12-19
 
+- Video Skill Creator / Zivora zamanlı işlerinde `--clips` ile 2–4 sessiz yerel klip, sahne başına kaynak denetimi ve yazmasız ön kontrol eklendi. Çoklu klipler yeni iş klasörü gerektirir.
+
 - Video Skill Creator / Zivora için `timed-preflight.mjs` eklendi. Zamanlı işin planını, isteğe bağlı tek klibi, kaynak kaydını, önbelleği ve yerel araçları dosya yazmadan denetler. Sentetik testler ve kullanım örnekleri eklendi.
 
 ## 2026-12-18

@@ -7,8 +7,9 @@ import {parseArgs} from 'node:util';
 import {binaries} from '../runtime.mjs';
 import {asset, extract, hash, validate} from './content.mjs';
 import {credits} from './rights.mjs';
+import {bindClips, timedSource} from './timed-clips.mjs';
 import {local, media} from './media.mjs';
-import {loadPlan, planOptions, localFile} from './planner.mjs';
+import {loadPlan, planOptions} from './planner.mjs';
 
 function bindClip(name, scenes, fps, dir, probe) {
   const descriptor = asset(dir, name, '.json');
@@ -42,11 +43,12 @@ function timedTracks(ffmpeg, options) {
 function run() {
   const {positionals, values: options} = parseArgs({allowPositionals: true, options: {
     ...planOptions, scene: {type: 'string'}, zoom: {type: 'string'}, frames: {type: 'string'},
-    clip: {type: 'string', multiple: true},
+    clip: {type: 'string', multiple: true}, clips: {type: 'string', multiple: true},
   }});
   if (positionals.length !== 2 || positionals.some(p => /^[/\\]{2}/.test(p))) {
-    throw Error('Yerel kullanım · node timed.mjs <remotion> <çıktı> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--clip klip.json | --scene t1870 --zoom 1.04]');
+    throw Error('Yerel kullanım · node timed.mjs <remotion> <çıktı> --srt dosya.srt --lang tr [--wav ses.wav] [--profile kanal.json] [--clip klip.json | --clips liste.json | --scene t1870 --zoom 1.04]');
   }
+  delete process.env.FFREPORT;
   const {scene: sceneId, zoom: requestedZoom, frames: requestedFrames} = options;
   const editing = [sceneId, requestedZoom, requestedFrames].some(v => v !== undefined);
   const plan = loadPlan(options);
@@ -61,11 +63,10 @@ function run() {
   const names = existsSync(dir) ? readdirSync(dir) : [];
   const version = 1 + Math.max(0, ...names.map(n => Number(/^v([1-9]\d*)\.json$/.exec(n)?.[1] ?? 0)));
   const previous = version > 1 ? read(file(`v${version - 1}.json`)) : null;
-  const source = createHash('sha256').update(JSON.stringify(plan))
-    .update(hash(local('planned.jsx'))).update(hash(local('timed.mjs')))
-    .update(hash(localFile(options.srt, '.srt'))).update(options.wav ? hash(localFile(options.wav, '.wav')) : '')
-    .digest('hex');
+  const source = timedSource(plan, options, previous);
   const scenes = plan.scenes.map(s => ({...s, version}));
+  const clips = options.clips || previous?.clips
+    ? bindClips(options, previous, names, dir, {...plan, scenes}, binaries(root).ffmpeg, probe) : undefined;
   if (options.clip && (options.clip.length !== 1 || editing)) throw Error('Tek işlemde yalnız bir --clip kullanın.');
   const clipName = options.clip?.[0] ?? previous?.clip?.name;
   const clip = clipName === undefined ? undefined : bindClip(clipName, scenes, plan.fps, dir, probe);
@@ -98,7 +99,7 @@ function run() {
     if (editing) {
       const target = scenes.find(s => String(s.id) === sceneId);
       if (!target) throw Error('Sahne kimliği planda yok.');
-      if (target.id === clip?.id) throw Error('Klip sahnesinde zoom kullanılamaz.');
+      if (target.content?.type === 'clip') throw Error('Klip sahnesinde zoom kullanılamaz.');
       if (requestedFrames !== undefined && Number(requestedFrames) !== target.last - target.first + 1) {
         throw Error('Süre değişikliği reddedildi. Sahne sınırları sabit.');
       }
@@ -115,7 +116,7 @@ function run() {
       console.log(`Değişiklik yok. Render ve birleştirme yapılmadı. v${version - 1}.mp4`);
       return;
     }
-  } else if (names.some(name => !clip || name !== 'assets') || editing) {
+  } else if (names.some(name => (!clip && !clips) || name !== 'assets') || editing) {
     throw Error('Önce boş bir klasörde düzenleme seçeneği vermeden başlangıç çıktısını üretin.');
   }
 
@@ -149,7 +150,7 @@ function run() {
   execFileSync(process.execPath, [local('../remotion-export/check.mjs'), output, '--ffprobe', ffprobe,
     '--width', String(plan.width), '--height', String(plan.height), '--fps', String(plan.fps),
     '--frames', String(scenes.at(-1).last + 1), ...(options.wav ? ['--require-audio'] : [])], {windowsHide: true, stdio: 'inherit'});
-  save(base + '.json', JSON.stringify({...plan, source, tracks: hash(file('tracks.mp4')), clip, scenes,
+  save(base + '.json', JSON.stringify({...plan, source, tracks: hash(file('tracks.mp4')), clip, clips, scenes,
     rendered: pending.map(s => s.id), outputHash: hash(output)}, null, 2) + '\n');
   console.log('Akışlar kopyalandı · ' + output);
 }

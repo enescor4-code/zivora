@@ -163,6 +163,41 @@ test('Tek klip, tam sınır, kaynak kaydı, güvenli rapor ve hatalı yerleşim'
   run(flag, false);
 });
 
+test('2–4 klip · her atama denetlenir, hatalı listede ön kontrol ve üretim yazmaz', t => {
+  const {job, run, srt} = fixture(t);
+  const {clip, bind} = syntheticClip(job);
+  const args = ['--clips', 'secret.json'];
+  write(srt, [0, 1, 2, 3].map(i => (i + 1) + '\n00:00:0' + i + ',000 --> 00:00:0' + (i + 1) + ',000\nÖrnek.').join('\n\n'));
+  const list = ['blue', 'red', 'green', 'yellow'].map((color, i) => {
+    const path = color + '.mp4';
+    const file = join(job, 'assets', path);
+    generate('color=' + color + ':size=64x64:rate=24:duration=2', file);
+    return {...clip, scene: 't' + i * 1000, path, source: {...clip.source, assetId: 'commons:' + (i + 1),
+      sourcePage: 'https://commons.wikimedia.org/wiki/File:Secret_' + color + '.mp4', sha256: hash(file)}};
+  });
+  for (const count of [2, 3, 4]) {
+    const rows = list.slice(0, count);
+    bind(rows);
+    const report = run(args);
+    assert.deepEqual(report.clip, rows.map(({scene}) => ({scene, frames: 24, fit: 'cover', startFrame: 24})));
+    assert.deepEqual([report.cache, report.source], ['new', 'valid-record']);
+    assert.doesNotMatch(JSON.stringify(report), /commons|creator|sha256|attribution/i);
+  }
+  function reject(rows, extra = []) {
+    bind(rows);
+    run([...args, ...extra], false);
+    run([...args, ...extra], false, {}, 'timed.mjs');
+  }
+  const [first, second] = list;
+  for (const rows of [[first], [...list, first], [first, first], {t0: clip}]) reject(rows);
+  for (const change of [{scene: 't42'}, {source: undefined}, {source: first.source},
+    {source: {...second.source, verified: false}}, {fit: 'stretch'}, {startFrame: 25},
+    {path: '../secret.mp4'}, {path: 'missing.mp4'}, {path: 'https://secret.invalid/test.mp4'}]) {
+    reject([first, {...second, ...change}]);
+  }
+  for (const extra of [args, flag, ['--scene', 't0', '--zoom', '1.04'], ['--frames', '24']]) reject(list, extra);
+});
+
 test('Mevcut timed imzası, değişikliksiz çağrı, düzenleme ve eskimiş girdiler', t => {
   const {job, srt, run} = fixture(t);
   mkdirSync(job);
