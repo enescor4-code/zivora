@@ -1,5 +1,11 @@
 # Değişiklikler
 
+## 2026-12-20
+
+- Video Skill Creator / Zivora için görsel kanıta dayalı Kapak Yazarı, istem ve üretim kipleri, üç ayrı çağrı ve birleşik iş eklendi. Başlık çeşitliliği, YouTube sınırları ve tek güncellemede dosya koruması denetlendi.
+
+- Video Skill Creator / Zivora için özgün YouTube Başlık Yazarı ve Açıklama Yazarı, ortak araştırma tablosunu senaryoya da aktaran yerel iş kartı ve iki dilli testler eklendi.
+
 ## 2026-12-19
 
 - Video Skill Creator / Zivora için iki yerel MP4’ün ses ve altyazı paketlerini, zamanlarını ve toplam süresini dosya yazmadan karşılaştıran isteğe bağlı `revision-tracks.mjs` komutu eklendi.
